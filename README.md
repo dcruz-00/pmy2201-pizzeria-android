@@ -1,14 +1,79 @@
-# PizzeriaApp — Semana 5
+# PizzeriaApp — Semana 6
 
-Desarrollo App Móviles I (PMY2201) — Actividad formativa "Integrando Kotlin en Android Studio".
+Desarrollo App Móviles I (PMY2201) — Actividad sumativa "Avanzando hacia Android Studio".
 
 Aplicación Android (Kotlin + Jetpack Compose) que integra la lógica del sistema de pizzería de las
-semanas 1 a 3, organizada en módulos Gradle, con una pantalla inicial que muestra un resumen
-que se actualiza cada vez que se registran clientes o pedidos.
+semanas 1 a 3, organizada en módulos Gradle. En la semana 6 se agregan **animaciones Fade In/Out**
+entre pantallas, un **menú desplegable** en la barra superior y **notificaciones de progreso** con
+mensajes mientras se cargan o procesan datos.
 
-> **Nota sobre el enunciado:** las instrucciones mencionan "una veterinaria" y capturas de
-> "mascotas, dueños y consultas", pero el objetivo general y la pauta hablan de cliente, producto y
-> pedido. Se trabajó con el caso del curso (pizzería): **clientes, productos y pedidos**.
+> **Nota sobre el contexto:** las instrucciones de la semana 6 (forma B) piden gestionar
+> "clientes, productos y pedidos" y el "registro de pedidos", por lo que se mantuvo el caso de la
+> pizzería trabajado desde la semana 1.
+
+## Semana 6: animaciones, menú y progreso
+
+Todo está en `ui/src/main/java/cl/duoc/pizzeriaapp/ui/AppPizzeria.kt`, salvo los mensajes de
+progreso, que publica `PizzeriaViewModel`.
+
+### Paso 1 — Animaciones Fade In/Out (`AnimatedVisibility`)
+
+- Cada pantalla está dentro de un `AnimatedVisibility`; solo la elegida es visible.
+- **Fade In al iniciar:** mientras se cargan los datos se muestra el indicador de carga; cuando el
+  ViewModel publica el primer estado, la pantalla de inicio aparece con `fadeIn`.
+- **Fade Out al cambiar de pantalla:** la pantalla anterior se desvanece con `fadeOut` (250 ms) y la
+  nueva aparece con `fadeIn` (400 ms) con un retraso igual al Fade Out, así no se mezclan.
+- La barra de progreso también aparece y desaparece con Fade In/Out.
+
+### Paso 2 — Menú desplegable (`DropdownMenu`)
+
+- Botón ⋮ (`MoreVert`) en la `TopAppBar`. Opciones con ícono: **Inicio** (`Home`), **Clientes**
+  (`Person`), **Productos** (`List`) y **Pedidos** (`ShoppingCart`), más **Generar resumen** (`Refresh`).
+- La opción de la pantalla actual aparece deshabilitada; "Generar resumen" se deshabilita mientras
+  hay una operación en curso.
+- Fuera del inicio, la flecha ← de la barra vuelve a la pantalla principal.
+- Los íconos vienen de `material-icons-core` (agregado al catálogo y a `ui/build.gradle.kts`).
+
+### Paso 3 — Notificaciones de progreso
+
+| Momento | Indicador | Mensaje |
+|---|---|---|
+| Al abrir la app | `CircularProgressIndicator` centrado | Cargando datos... |
+| Registrar cliente | `LinearProgressIndicator` bajo la barra | Registrando cliente... |
+| Registrar pedido | `LinearProgressIndicator` bajo la barra | Registrando pedido... |
+| Menú → Generar resumen | `LinearProgressIndicator` bajo la barra | Generando resumen... |
+
+- El ViewModel publica el mensaje en `EstadoPantalla.mensajeCarga` (LiveData). La pantalla muestra
+  el indicador mientras no es `null`; al terminar la operación se publica un estado sin mensaje y el
+  indicador se oculta. Mientras tanto los botones de registro quedan deshabilitados.
+- **Demora simulada:** los datos están en memoria y responden al instante, por lo que el ViewModel
+  espera `DEMORA_DATOS_MS` (800 ms) antes de consultar el módulo `:datos`, como lo haría con una base
+  de datos o un servidor. La espera es una corrutina (`delay`) en el hilo principal, que no lo
+  bloquea; la lógica sigue ejecutándose en el hilo de datos.
+
+### Paso 4 — Integración
+
+- El menú navega a las pantallas que usan las funciones ya implementadas: registro y listado de
+  clientes, catálogo e inventario, registro y listado de pedidos.
+- Cada navegación activa las animaciones; cada registro muestra el progreso y, al terminar, el aviso
+  (Snackbar) con el resultado.
+- "Generar resumen" lleva al inicio, muestra "Generando resumen..." y actualiza el resumen.
+
+### Paso 5 — Pruebas en el AVD
+
+| # | Prueba | Resultado esperado | Resultado |
+|---|---|---|---|
+| 1 | Abrir la app | "Cargando datos..." con indicador circular; luego el inicio aparece con Fade In | Correcto (capturas 1 y 2) |
+| 2 | Abrir el menú ⋮ | Se despliegan 5 opciones con ícono; "Inicio" deshabilitada | Correcto (captura 3) |
+| 3 | Menú → Clientes | El inicio se desvanece y aparece Clientes; título y flecha ← en la barra | Correcto (la captura 4 muestra la transición inversa, Clientes → Inicio) |
+| 4 | Registrar cliente válido | Barra "Registrando cliente..."; luego aviso y cliente al inicio de la lista | Correcto (captura 5) |
+| 5 | Registrar cliente repetido | Barra de progreso; luego aviso de error, sin duplicar | Correcto: aviso de error, no se duplicó |
+| 6 | Menú → Pedidos y registrar pedido | Barra "Registrando pedido..."; luego aviso y pedido en la lista | Correcto (captura 6) |
+| 7 | Pedido sin ingredientes suficientes | Barra de progreso; luego aviso de error con los faltantes | Correcto (captura 7) |
+| 8 | Menú → Productos | Catálogo e inventario actualizado tras el pedido | Correcto (capturas 8 y 9) |
+| 9 | Menú → Generar resumen | Vuelve al inicio, "Generando resumen..." y resumen actualizado | Correcto (captura 10) |
+| 10 | Flecha ← | Vuelve al inicio con Fade Out/In | Correcto |
+| 11 | Girar la pantalla | Se conservan la pantalla actual y los datos | Correcto (captura 11) |
 
 ## Entorno
 
@@ -41,7 +106,7 @@ dependen de ningún otro módulo. Están declaradas en `settings.gradle.kts`.
 | Módulo | Tipo | Contenido |
 |---|---|---|
 | `app` | Aplicación | `MainActivity` y `AndroidManifest.xml`. Genera el APK y conecta el ViewModel con la pantalla |
-| `ui` | Android Library + Compose | `PantallaInicio` (Compose), `PizzeriaViewModel`, `EstadoPantalla`, `mensajeResumen`, tema |
+| `ui` | Android Library + Compose | `AppPizzeria` (barra, menú, progreso y animaciones), `Pantallas` (inicio, clientes, productos, pedidos), `PizzeriaViewModel`, `EstadoPantalla`, `mensajeResumen`, tema |
 | `datos` | Android Library | Paquetes `modelo` (`Cliente`, `Producto` y subclases, `Pedido`, `Catalogo`), `promociones`, `inventario`, `reflexion` y `datos` (`Pizzeria`, `RegistroClientes`, `ResumenPizzeria`, datos iniciales) |
 | `utilidades` | Android Library | Validaciones con regex, formato de montos y fechas, `erroresCliente`, manejo de errores (`Resultado`, `intentar`) |
 
@@ -59,7 +124,7 @@ Kotlin puros) para compilarlos igual que `app`, con el mismo JDK y desugaring de
 
 | Librería | Versión | Módulo | Uso |
 |---|---|---|---|
-| Jetpack Compose (BOM) | 2026.02.01 | `ui`, `app` | `ui`, `material3`, `ui-tooling-preview` |
+| Jetpack Compose (BOM) | 2026.02.01 | `ui`, `app` | `ui`, `material3`, `material-icons-core`, `ui-tooling-preview` |
 | Lifecycle ViewModel / LiveData | 2.11.0 | `ui` (`api`) | `PizzeriaViewModel`, `viewModelScope`, `MutableLiveData` |
 | Compose runtime-livedata | (BOM) | `app` | `observeAsState()` en `MainActivity` |
 | Activity KTX | 1.8.0 | `app` | `by viewModels()` |
@@ -72,12 +137,12 @@ Todas las versiones de Lifecycle se unificaron en 2.11.0 (antes `lifecycle-runti
 ## Flujo de datos
 
 ```
-Usuario ─▶ PantallaInicio ─(onRegistrarCliente / onRegistrarPedido)─▶ MainActivity ─▶ PizzeriaViewModel
+Usuario ─▶ AppPizzeria ─(onRegistrarCliente / onRegistrarPedido / onGenerarResumen)─▶ MainActivity ─▶ PizzeriaViewModel
                 ▲                                                                          │
                 └──── observeAsState ◀──── LiveData<EstadoPantalla> ◀── corrutina ◀── Pizzeria (:datos)
 ```
 
-- **`PantallaInicio`** no guarda datos ni llama a la lógica: recibe un `EstadoPantalla` y avisa de
+- **`AppPizzeria`** y las pantallas no guardan datos ni llaman a la lógica: recibe un `EstadoPantalla` y avisa de
   las acciones del usuario mediante funciones.
 - **`PizzeriaViewModel`** ejecuta la lógica en una corrutina sobre un único hilo de fondo
   (`Dispatchers.Default.limitedParallelism(1)`): el hilo principal queda libre para la interfaz y
@@ -88,18 +153,14 @@ Usuario ─▶ PantallaInicio ─(onRegistrarCliente / onRegistrarPedido)─▶ 
 - **`MainActivity`** obtiene el ViewModel con `by viewModels()`, observa el `LiveData` con
   `observeAsState()` y conecta las acciones de la pantalla con los métodos del ViewModel.
 
-## Pantalla inicial
+## Pantallas
 
-1. Mensaje de bienvenida (`Greeting`, texto en `ui/src/main/res/values/strings.xml`).
-2. **Resumen** (Paso 5): *"Hay N clientes registrados y M pedidos realizados. Último cliente
-   registrado: X."* Se recalcula con cada estado que publica el ViewModel.
-3. Formulario **Registrar cliente**: nombre, teléfono, correo y dirección. Valida al instante con
-   `erroresCliente` (`:utilidades`) y muestra los errores bajo el formulario; `:datos` vuelve a
-   validar al registrar.
-4. Formulario **Nuevo pedido**: cliente (por defecto, el último registrado), producto (★ = en
-   promoción) y cantidad.
-5. Listas de **pedidos** y **clientes** (los más recientes primero) e **inventario** con los
-   últimos movimientos.
+| Pantalla | Contenido |
+|---|---|
+| **Inicio** | Mensaje de bienvenida (`Greeting`, texto en `ui/src/main/res/values/strings.xml`) y **resumen**: *"Hay N clientes registrados y M pedidos realizados. Último cliente registrado: X."*, que se recalcula con cada estado que publica el ViewModel |
+| **Clientes** | Formulario **Registrar cliente** (nombre, teléfono, correo y dirección; valida al instante con `erroresCliente` de `:utilidades`, y `:datos` vuelve a validar al registrar) y lista de clientes, los más recientes primero |
+| **Productos** | Catálogo con precio y categoría (★ = en promoción) e **inventario** con alertas de stock y los últimos movimientos |
+| **Pedidos** | Formulario **Nuevo pedido** (cliente, por defecto el último registrado; producto; cantidad) y lista de pedidos, los más recientes primero |
 
 Las confirmaciones y los rechazos (cliente repetido, ingredientes insuficientes) se muestran con
 un Snackbar de Material Design.
@@ -148,17 +209,21 @@ un Snackbar de Material Design.
 
 ## Capturas
 
-`capturas/capturas_desarrollo_mobile_s5.pdf` contiene:
+`capturas/capturas_desarrollo_mobile_s6.pdf` (AVD Pixel 4, API 36) contiene:
 
-1. Estructura modular en la vista Project (módulos `app`, `datos`, `ui`, `utilidades`)
-2. `settings.gradle.kts` con los cuatro módulos
-3. `ui/build.gradle.kts` con las dependencias entre módulos, Compose, ViewModel, LiveData y Coroutines
-4. `gradle/libs.versions.toml` con las versiones
-5. Pantalla inicial en el AVD con el mensaje de resumen (2 clientes, 2 pedidos, último: Luis Soto)
-6. Validación del formulario de cliente (errores en rojo)
-7. Cliente nuevo (Pedro Fuentes) en la lista de clientes y en el formulario de pedido
-8. Pedido N° 1004 registrado para Pedro Fuentes: aparece primero en la lista de pedidos
-9. Resumen actualizado: 3 clientes, 3 pedidos, último cliente Pedro Fuentes
-10. Inventario actualizado después del pedido (pepperoni agotado) y sus movimientos
-11. Datos conservados después de girar la pantalla
-12. Pruebas unitarias: 30 de 30 exitosas
+1. Carga inicial: indicador circular con "Cargando datos..."
+2. Pantalla de inicio apareciendo con Fade In (a mitad de la animación)
+3. Menú ⋮ desplegado con sus íconos
+4. Transición de Clientes a Inicio (Fade Out/In a mitad de la animación)
+5. Registro de cliente: barra "Registrando cliente..." y aviso de éxito
+6. Registro de pedido: barra "Registrando pedido..." y pedido N° 1004 en la lista
+7. Pedido rechazado por falta de ingredientes (aviso de error)
+8. Productos: catálogo
+9. Productos: inventario actualizado y últimos movimientos
+10. Generar resumen: "Generando resumen..." y resumen actualizado
+11. Pantalla y datos conservados después de girar el teléfono
+12. Pruebas unitarias: 30 de 30 exitosas (reportes de Gradle por módulo)
+
+Para capturar las animaciones a mitad de camino se usó la escala de duración de animador del
+emulador en 10x (Opciones para desarrolladores), y para los indicadores de progreso se aumentó
+temporalmente `DEMORA_DATOS_MS`. Ambos se volvieron a sus valores normales (1x y 800 ms).

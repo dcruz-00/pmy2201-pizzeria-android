@@ -16,9 +16,15 @@ import cl.duoc.pizzeriaapp.utilidades.Resultado
 import cl.duoc.pizzeriaapp.utilidades.formatearCLP
 import cl.duoc.pizzeriaapp.utilidades.intentar
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+
+// Demora simulada del módulo de datos. Hoy los datos están en memoria y responden al instante;
+// la demora representa una fuente real (base de datos o servidor) y permite ver el indicador de
+// progreso con su mensaje. Se aplica fuera del hilo de datos, así no lo bloquea.
+const val DEMORA_DATOS_MS = 800L
 
 // Intermediario entre la lógica (módulo :datos) y la pantalla.
 // - Sobrevive a la rotación de pantalla: los datos ya no se pierden al girar el teléfono.
@@ -40,8 +46,9 @@ class PizzeriaViewModel : ViewModel() {
 
     init {
         // Carga los datos de demostración (2 clientes y 2 pedidos) en segundo plano.
-        // Mientras tanto estado vale null y la pantalla muestra un indicador de carga.
+        // Mientras tanto estado vale null y la pantalla muestra "Cargando datos...".
         viewModelScope.launch {
+            delay(DEMORA_DATOS_MS)
             _estado.value = withContext(hiloDatos) {
                 pizzeria.cargarDemostracion()
                 pizzeria.crearEstado(aviso = null)
@@ -50,7 +57,7 @@ class PizzeriaViewModel : ViewModel() {
     }
 
     fun registrarCliente(nombre: String, telefono: String, correo: String, direccion: String) {
-        ejecutar {
+        ejecutar("Registrando cliente...") {
             when (val resultado = pizzeria.registrarCliente(nombre, telefono, correo, direccion)) {
                 is ResultadoCliente.Registrado ->
                     Aviso("Cliente ${resultado.cliente.nombre} registrado.", esError = false)
@@ -63,7 +70,7 @@ class PizzeriaViewModel : ViewModel() {
     }
 
     fun registrarPedido(cliente: Cliente, producto: Producto, cantidad: Int) {
-        ejecutar {
+        ejecutar("Registrando pedido...") {
             // intentar convierte en Resultado.Fallo los rechazos de la lógica
             // (cantidad fuera de rango, máximo de pedidos del día) en vez de cerrar la app.
             val resultado = intentar {
@@ -87,17 +94,29 @@ class PizzeriaViewModel : ViewModel() {
         }
     }
 
+    // Opción "Generar resumen" del menú: vuelve a calcular el resumen desde el módulo de datos.
+    fun generarResumen() {
+        ejecutar("Generando resumen...") {
+            val resumen = pizzeria.resumen()
+            Aviso(
+                "Resumen actualizado: ${resumen.totalClientes} clientes y ${resumen.totalPedidos} pedidos.",
+                esError = false
+            )
+        }
+    }
+
     // La pantalla avisa que ya mostró el aviso, para no repetirlo.
     fun avisoMostrado() {
         _estado.value = _estado.value?.copy(aviso = null)
     }
 
-    // Patrón común de las operaciones: marcar "procesando", ejecutar la lógica en el
-    // hilo de datos y publicar el estado nuevo. viewModelScope cancela la corrutina
-    // si el ViewModel se destruye (por ejemplo, al cerrar la app).
-    private fun ejecutar(operacion: () -> Aviso) {
+    // Patrón común de las operaciones: publicar el mensaje de progreso, ejecutar la lógica en
+    // el hilo de datos y publicar el estado nuevo (que ya no trae mensajeCarga, así el indicador
+    // se oculta). viewModelScope cancela la corrutina si el ViewModel se destruye.
+    private fun ejecutar(mensajeCarga: String, operacion: () -> Aviso) {
         viewModelScope.launch {
-            _estado.value = _estado.value?.copy(procesando = true)
+            _estado.value = _estado.value?.copy(mensajeCarga = mensajeCarga)
+            delay(DEMORA_DATOS_MS)
             _estado.value = withContext(hiloDatos) {
                 val aviso = operacion()
                 pizzeria.crearEstado(aviso)

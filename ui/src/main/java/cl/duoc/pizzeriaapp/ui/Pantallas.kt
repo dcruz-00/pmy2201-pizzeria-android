@@ -1,7 +1,6 @@
 package cl.duoc.pizzeriaapp.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,26 +9,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,111 +35,90 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cl.duoc.pizzeriaapp.datos.ResumenPizzeria
-import cl.duoc.pizzeriaapp.datos.cargarDemostracion
-import cl.duoc.pizzeriaapp.datos.crearPizzeriaInicial
 import cl.duoc.pizzeriaapp.inventario.Inventario
 import cl.duoc.pizzeriaapp.modelo.Cliente
 import cl.duoc.pizzeriaapp.modelo.Producto
 import cl.duoc.pizzeriaapp.promociones.esPromocionable
-import cl.duoc.pizzeriaapp.ui.theme.PizzeriaAppTheme
 import cl.duoc.pizzeriaapp.utilidades.erroresCliente
 import cl.duoc.pizzeriaapp.utilidades.formatearCLP
 
 // Unidades que se pueden elegir por pedido desde el formulario.
 private const val CANTIDAD_MAXIMA_FORMULARIO = 10
 
-// Pantalla inicial. No guarda datos ni llama a la lógica: recibe el estado que publica
-// el ViewModel y avisa de las acciones del usuario con funciones (onRegistrarCliente...).
-// MainActivity es quien conecta ambas partes.
+// ===================== Pantallas =====================
+// Cada pantalla recibe solo lo que muestra y avisa de las acciones con funciones.
+// AppPizzeria decide cuál se ve y anima el cambio entre ellas.
+
+// Pantalla principal: bienvenida y resumen.
 @Composable
-fun PantallaInicio(
-    estado: EstadoPantalla?,
-    onRegistrarCliente: (nombre: String, telefono: String, correo: String, direccion: String) -> Unit,
-    onRegistrarPedido: (cliente: Cliente, producto: Producto, cantidad: Int) -> Unit,
-    onAvisoMostrado: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val snackbar = remember { SnackbarHostState() }
-    var avisoEsError by remember { mutableStateOf(false) }
-
-    // Cada aviso nuevo se muestra una vez como Snackbar (mensaje temporal de Material Design).
-    // Al cerrarse, se avisa al ViewModel para que lo borre del estado.
-    val aviso = estado?.aviso
-    LaunchedEffect(aviso) {
-        if (aviso != null) {
-            avisoEsError = aviso.esError
-            snackbar.showSnackbar(
-                message = aviso.texto,
-                withDismissAction = true,
-                duration = if (aviso.esError) SnackbarDuration.Long else SnackbarDuration.Short
+fun PantallaInicio(resumen: ResumenPizzeria, modifier: Modifier = Modifier) {
+    ListaPantalla(modifier) {
+        item { Greeting() }
+        item { TarjetaResumen(resumen) }
+        item {
+            Text(
+                "Usa el menú ⋮ de la barra superior para gestionar clientes, productos y pedidos.",
+                style = MaterialTheme.typography.bodyMedium
             )
-            onAvisoMostrado()
-        }
-    }
-
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        snackbarHost = {
-            SnackbarHost(snackbar) { datos ->
-                val fondo = if (avisoEsError) MaterialTheme.colorScheme.errorContainer
-                else MaterialTheme.colorScheme.inverseSurface
-                val texto = if (avisoEsError) MaterialTheme.colorScheme.onErrorContainer
-                else MaterialTheme.colorScheme.inverseOnSurface
-                Snackbar(
-                    snackbarData = datos,
-                    containerColor = fondo,
-                    contentColor = texto,
-                    dismissActionContentColor = texto
-                )
-            }
-        }
-    ) { relleno ->
-        if (estado == null) {
-            // Todavía se están cargando los datos iniciales en segundo plano.
-            Box(Modifier.fillMaxSize().padding(relleno), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        } else {
-            ContenidoInicio(estado, onRegistrarCliente, onRegistrarPedido, Modifier.padding(relleno))
         }
     }
 }
 
-// LazyColumn solo dibuja los elementos visibles, por eso se usa para listas.
-// Las claves (key) deben ser únicas en toda la LazyColumn: se antepone "cliente-" o "pedido-".
+// Gestión de clientes: formulario de registro y listado (los más recientes primero).
 @Composable
-private fun ContenidoInicio(
+fun PantallaClientes(
     estado: EstadoPantalla,
     onRegistrarCliente: (String, String, String, String) -> Unit,
-    onRegistrarPedido: (Cliente, Producto, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val habilitado = !estado.procesando
-    LazyColumn(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item { Greeting() }
-        item { TarjetaResumen(estado.resumen) }
-        item { FormularioCliente(habilitado, onRegistrarCliente) }
-        item {
-            FormularioPedido(estado.clientes, estado.productos, estado.resumen.ultimoCliente, habilitado, onRegistrarPedido)
-        }
-
-        // Los más recientes primero, para que lo recién registrado aparezca arriba.
-        item { Titulo("Pedidos (${estado.pedidos.size})") }
-        items(estado.pedidos.asReversed(), key = { "pedido-${it.id}" }) { pedido -> TarjetaPedido(pedido) }
-
+    ListaPantalla(modifier) {
+        item { FormularioCliente(!estado.procesando, onRegistrarCliente) }
         item { Titulo("Clientes (${estado.clientes.size})") }
         items(estado.clientes.asReversed(), key = { "cliente-$it" }) { cliente -> TarjetaCliente(cliente) }
+    }
+}
 
+// Gestión de productos: catálogo con precios y promociones, e inventario de ingredientes.
+@Composable
+fun PantallaProductos(estado: EstadoPantalla, modifier: Modifier = Modifier) {
+    ListaPantalla(modifier) {
+        item { Titulo("Catálogo (${estado.productos.size})") }
+        items(estado.productos, key = { "producto-$it" }) { producto -> TarjetaProducto(producto) }
         item { TarjetaInventario(estado.stock, estado.ultimosMovimientos) }
     }
 }
+
+// Gestión de pedidos: formulario de nuevo pedido y listado (los más recientes primero).
+@Composable
+fun PantallaPedidos(
+    estado: EstadoPantalla,
+    onRegistrarPedido: (Cliente, Producto, Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    ListaPantalla(modifier) {
+        item {
+            FormularioPedido(estado.clientes, estado.productos, estado.resumen.ultimoCliente, !estado.procesando, onRegistrarPedido)
+        }
+        item { Titulo("Pedidos (${estado.pedidos.size})") }
+        items(estado.pedidos.asReversed(), key = { "pedido-${it.id}" }) { pedido -> TarjetaPedido(pedido) }
+    }
+}
+
+// Estructura común de las pantallas. LazyColumn solo dibuja los elementos visibles.
+// Las claves (key) deben ser únicas dentro de cada LazyColumn.
+@Composable
+private fun ListaPantalla(modifier: Modifier = Modifier, contenido: LazyListScope.() -> Unit) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        content = contenido
+    )
+}
+
+// ===================== Componentes =====================
 
 // Mensaje de bienvenida (función Greeting de la plantilla, desde la semana 4).
 // El texto está en ui/src/main/res/values/strings.xml.
@@ -304,6 +276,20 @@ private fun TarjetaCliente(cliente: Cliente) {
 }
 
 @Composable
+private fun TarjetaProducto(producto: Producto) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                val promo = if (producto.esPromocionable()) " ★" else ""
+                Text("${producto.nombre}$promo", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(formatearCLP(producto.precio), style = MaterialTheme.typography.titleSmall)
+            }
+            Text(producto.categoria.etiqueta, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
 private fun TarjetaInventario(stock: Map<String, Int>, movimientos: List<String>) {
     Seccion("Inventario") {
         for ((ingrediente, cantidad) in stock) {
@@ -364,19 +350,4 @@ private fun Titulo(texto: String) {
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = 8.dp)
     )
-}
-
-// Vista previa en Android Studio con los datos de demostración.
-@Preview(showBackground = true)
-@Composable
-private fun PantallaInicioPreview() {
-    val pizzeria = crearPizzeriaInicial().apply { cargarDemostracion() }
-    PizzeriaAppTheme {
-        PantallaInicio(
-            estado = pizzeria.crearEstado(aviso = null),
-            onRegistrarCliente = { _, _, _, _ -> },
-            onRegistrarPedido = { _, _, _ -> },
-            onAvisoMostrado = {}
-        )
-    }
 }

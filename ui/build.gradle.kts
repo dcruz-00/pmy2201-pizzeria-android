@@ -37,6 +37,9 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    // Íconos de Material (Home, Person, ShoppingCart, MoreVert...) para la barra y el menú.
+    // Material3 ya no los incluye; la versión la fija el BOM.
+    implementation(libs.androidx.compose.material.icons.core)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     // ViewModel y LiveData: api porque el ViewModel (que hereda de ViewModel

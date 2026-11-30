@@ -29,8 +29,15 @@ data class EstadoPantalla(
     val stock: Map<String, Int>,
     val ultimosMovimientos: List<String>,
     val aviso: Aviso? = null,
-    val procesando: Boolean = false
-)
+    // Mensaje del indicador de progreso ("Registrando pedido..."). null = no hay nada en curso.
+    val mensajeCarga: String? = null
+) {
+    // Mientras hay una operación en curso, los botones de registro se deshabilitan.
+    val procesando: Boolean get() = mensajeCarga != null
+}
+
+// Mensaje mientras se cargan los datos iniciales (todavía no hay EstadoPantalla).
+const val MENSAJE_CARGA_INICIAL = "Cargando datos..."
 
 const val MOVIMIENTOS_VISIBLES = 5
 
