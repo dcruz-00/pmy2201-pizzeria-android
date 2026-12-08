@@ -1,7 +1,5 @@
 package cl.duoc.pizzeriaapp.datos
 
-import cl.duoc.pizzeriaapp.datos.ResultadoRegistro
-import cl.duoc.pizzeriaapp.datos.crearPizzeriaInicial
 import cl.duoc.pizzeriaapp.modelo.Cliente
 import cl.duoc.pizzeriaapp.modelo.LineaPedido
 import cl.duoc.pizzeriaapp.modelo.Pedido
@@ -88,28 +86,29 @@ class PedidoTest {
 
     @Test
     fun combinar_no_vuelve_a_descontar_inventario_y_queda_registrado() {
-        val pizzeria = crearPizzeriaInicial()
-        val producto = pizzeria.catalogo.buscar("Pepperoni")!!
-        val p1 = pizzeria.registrarPedido(ana, listOf(LineaPedido(producto, 1)), enPromocion, null) as ResultadoRegistro.Registrado
-        val p2 = pizzeria.registrarPedido(ana, listOf(LineaPedido(producto, 1)), enPromocion, null) as ResultadoRegistro.Registrado
-        val stockAntes = pizzeria.inventario.stockActual()
+        val inventario = crearInventarioInicial()
+        val pedidos = RegistroPedidos(inventario)
+        val producto = crearCatalogoInicial().buscar("Pepperoni")!!
+        val p1 = pedidos.registrar(ana, listOf(LineaPedido(producto, 1)), enPromocion, null) as ResultadoRegistro.Registrado
+        val p2 = pedidos.registrar(ana, listOf(LineaPedido(producto, 1)), enPromocion, null) as ResultadoRegistro.Registrado
+        val stockAntes = inventario.stockActual()
 
-        pizzeria.combinarPedidos(p1.pedido.id, p2.pedido.id)
+        pedidos.combinar(p1.pedido.id, p2.pedido.id)
 
-        assertEquals(stockAntes, pizzeria.inventario.stockActual())
-        val ultimo = pizzeria.inventario.historial.last()
+        assertEquals(stockAntes, inventario.stockActual())
+        val ultimo = inventario.historial.last()
         assertTrue(ultimo.descripcion.contains("N° ${p1.pedido.id} + N° ${p2.pedido.id}"))
         assertTrue(ultimo.cambios.isEmpty())
-        assertEquals(1, pizzeria.pedidosDelDia.size)
+        assertEquals(1, pedidos.cantidad)
     }
 
     @Test
     fun pedido_sin_ingredientes_suficientes_no_se_guarda() {
-        val pizzeria = crearPizzeriaInicial()
-        val producto = pizzeria.catalogo.buscar("Pepperoni")!! // hay 5 de pepperoni en stock
-        val resultado = pizzeria.registrarPedido(ana, listOf(LineaPedido(producto, 6)), enPromocion, null)
+        val pedidos = RegistroPedidos(crearInventarioInicial())
+        val producto = crearCatalogoInicial().buscar("Pepperoni")!! // hay 5 de pepperoni en stock
+        val resultado = pedidos.registrar(ana, listOf(LineaPedido(producto, 6)), enPromocion, null)
         assertTrue(resultado is ResultadoRegistro.SinIngredientes)
         assertEquals(1, (resultado as ResultadoRegistro.SinIngredientes).faltantes["pepperoni"])
-        assertTrue(pizzeria.pedidosDelDia.isEmpty())
+        assertEquals(0, pedidos.cantidad)
     }
 }

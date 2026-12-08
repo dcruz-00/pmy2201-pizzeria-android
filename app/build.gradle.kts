@@ -40,7 +40,7 @@ android {
 }
 
 dependencies {
-    // Módulo de UI. Por "api", también deja disponibles :datos, ViewModel y LiveData.
+    // Módulo de UI. Por "api", también deja disponibles :datos (ContenedorDatos) y ViewModel.
     implementation(project(":ui"))
 
     // Implementación de java.time para dispositivos con API menor a 26.
@@ -48,7 +48,6 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.activity.ktx)               // by viewModels() en MainActivity
-    implementation(libs.androidx.compose.runtime.livedata)   // observeAsState() en MainActivity
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)

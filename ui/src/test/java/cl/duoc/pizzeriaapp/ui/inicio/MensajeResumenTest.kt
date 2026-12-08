@@ -1,12 +1,9 @@
-package cl.duoc.pizzeriaapp.ui
+package cl.duoc.pizzeriaapp.ui.inicio
 
 import cl.duoc.pizzeriaapp.datos.ResumenPizzeria
-import cl.duoc.pizzeriaapp.datos.cargarDemostracion
-import cl.duoc.pizzeriaapp.datos.crearPizzeriaInicial
 import cl.duoc.pizzeriaapp.modelo.Cliente
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.LocalDate
 
 class MensajeResumenTest {
 
@@ -32,17 +29,4 @@ class MensajeResumenTest {
         )
     }
 
-    @Test
-    fun estado_inicial_de_la_demostracion() {
-        val pizzeria = crearPizzeriaInicial()
-        pizzeria.cargarDemostracion(LocalDate.of(2026, 11, 15))
-        val estado = pizzeria.crearEstado(aviso = null)
-
-        assertEquals(
-            "Hay 2 clientes registrados y 2 pedidos realizados. Último cliente registrado: Luis Soto.",
-            mensajeResumen(estado.resumen)
-        )
-        assertEquals(listOf(1001, 1003), estado.pedidos.map { it.id })
-        assertEquals(true, estado.pedidos.first().detalle.endsWith("(combinado: N° 1001 + N° 1002)"))
-    }
 }

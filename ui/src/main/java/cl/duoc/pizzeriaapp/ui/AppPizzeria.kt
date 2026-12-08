@@ -45,13 +45,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import cl.duoc.pizzeriaapp.datos.cargarDemostracion
-import cl.duoc.pizzeriaapp.datos.crearPizzeriaInicial
-import cl.duoc.pizzeriaapp.modelo.Cliente
-import cl.duoc.pizzeriaapp.modelo.Producto
-import cl.duoc.pizzeriaapp.ui.theme.PizzeriaAppTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cl.duoc.pizzeriaapp.ui.comun.Aviso
+import cl.duoc.pizzeriaapp.ui.consulta.ConsultaViewModel
+import cl.duoc.pizzeriaapp.ui.consulta.PantallaProductos
+import cl.duoc.pizzeriaapp.ui.inicio.MainViewModel
+import cl.duoc.pizzeriaapp.ui.inicio.PantallaInicio
+import cl.duoc.pizzeriaapp.ui.registro.AccionesCliente
+import cl.duoc.pizzeriaapp.ui.registro.AccionesPedido
+import cl.duoc.pizzeriaapp.ui.registro.PantallaClientes
+import cl.duoc.pizzeriaapp.ui.registro.PantallaPedidos
+import cl.duoc.pizzeriaapp.ui.registro.RegistroViewModel
 
 // Pantallas de la app. Cada una tiene el título de la barra superior y el ícono del menú.
 enum class Pantalla(val titulo: String, val icono: ImageVector) {
@@ -64,6 +69,9 @@ enum class Pantalla(val titulo: String, val icono: ImageVector) {
 // Tiempos de las transiciones. La pantalla anterior se desvanece (Fade Out) y recién
 // entonces aparece la nueva (Fade In): el retraso del Fade In es igual a la duración del
 // Fade Out, así las dos pantallas no se mezclan.
+// Mensaje mientras se cargan los datos iniciales (los ViewModels todavía no publican estado).
+private const val MENSAJE_CARGA_INICIAL = "Cargando datos..."
+
 private const val DURACION_FADE_OUT_MS = 250
 private const val DURACION_FADE_IN_MS = 400
 
@@ -71,38 +79,33 @@ private val entradaPantalla = fadeIn(tween(DURACION_FADE_IN_MS, delayMillis = DU
 private val salidaPantalla = fadeOut(tween(DURACION_FADE_OUT_MS))
 
 // Estructura principal: barra superior con menú, indicador de progreso, avisos (Snackbar)
-// y la pantalla elegida. No guarda datos ni llama a la lógica: recibe el estado que publica
-// el ViewModel y avisa de las acciones del usuario con funciones. MainActivity conecta ambas partes.
+// y la pantalla elegida. Es el único Composable que conoce los ViewModels: observa su estado
+// y entrega a cada pantalla solo los datos que muestra y las funciones de sus acciones.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppPizzeria(
-    estado: EstadoPantalla?,
-    onRegistrarCliente: (nombre: String, telefono: String, correo: String, direccion: String) -> Unit,
-    onRegistrarPedido: (cliente: Cliente, producto: Producto, cantidad: Int) -> Unit,
-    onGenerarResumen: () -> Unit,
-    onAvisoMostrado: () -> Unit,
+    mainViewModel: MainViewModel,
+    registroViewModel: RegistroViewModel,
+    consultaViewModel: ConsultaViewModel,
     modifier: Modifier = Modifier
 ) {
-    // Pantalla actual. rememberSaveable la conserva al girar el teléfono.
+    // collectAsStateWithLifecycle: deja de observar cuando la app pasa a segundo plano.
+    val inicio by mainViewModel.estado.collectAsStateWithLifecycle()
+    val registro by registroViewModel.estado.collectAsStateWithLifecycle()
+    val consulta by consultaViewModel.estado.collectAsStateWithLifecycle()
+
+    // Pantalla actual. Es estado de navegación (no de negocio): queda en la vista, y
+    // rememberSaveable la conserva al girar el teléfono.
     var pantalla by rememberSaveable { mutableStateOf(Pantalla.INICIO) }
 
     val snackbar = remember { SnackbarHostState() }
     var avisoEsError by remember { mutableStateOf(false) }
 
-    // Cada aviso nuevo se muestra una vez como Snackbar. Al cerrarse, se avisa al ViewModel
-    // para que lo borre del estado.
-    val aviso = estado?.aviso
-    LaunchedEffect(aviso) {
-        if (aviso != null) {
-            avisoEsError = aviso.esError
-            snackbar.showSnackbar(
-                message = aviso.texto,
-                withDismissAction = true,
-                duration = if (aviso.esError) SnackbarDuration.Long else SnackbarDuration.Short
-            )
-            onAvisoMostrado()
-        }
-    }
+    // Cada ViewModel publica sus propios avisos; ambos se muestran en el mismo Snackbar.
+    MostrarAviso(inicio?.operacion?.aviso, snackbar, { avisoEsError = it }, mainViewModel::avisoMostrado)
+    MostrarAviso(registro?.operacion?.aviso, snackbar, { avisoEsError = it }, registroViewModel::avisoMostrado)
+
+    val mensajeCarga = inicio?.operacion?.mensajeCarga ?: registro?.operacion?.mensajeCarga
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -120,12 +123,12 @@ fun AppPizzeria(
                 actions = {
                     MenuPrincipal(
                         pantallaActual = pantalla,
-                        datosCargados = estado != null,
-                        procesando = estado?.procesando ?: true,
+                        datosCargados = inicio != null,
+                        procesando = mensajeCarga != null,
                         onIrA = { pantalla = it },
                         onGenerarResumen = {
                             pantalla = Pantalla.INICIO // el resumen se ve en la pantalla de inicio
-                            onGenerarResumen()
+                            mainViewModel.generarResumen()
                         }
                     )
                 },
@@ -151,9 +154,59 @@ fun AppPizzeria(
     ) { relleno ->
         Column(modifier = Modifier.fillMaxSize().padding(relleno)) {
             // Progreso de las operaciones (registrar, generar resumen), bajo la barra superior.
-            ProgresoOperacion(estado?.mensajeCarga)
+            ProgresoOperacion(mensajeCarga)
 
-            ContenidoPrincipal(estado, pantalla, onRegistrarCliente, onRegistrarPedido)
+            ContenidoPrincipal(
+                pantalla = pantalla,
+                cargando = inicio == null,
+                contenidoDe = { opcion ->
+                    when (opcion) {
+                        Pantalla.INICIO -> inicio?.let { PantallaInicio(it) }
+                        Pantalla.CLIENTES -> registro?.let { PantallaClientes(it, accionesCliente(registroViewModel)) }
+                        Pantalla.PRODUCTOS -> consulta?.let { PantallaProductos(it) }
+                        Pantalla.PEDIDOS -> registro?.let { PantallaPedidos(it, accionesPedido(registroViewModel)) }
+                    }
+                }
+            )
+        }
+    }
+}
+
+// Conecta los eventos de las pantallas con las funciones del ViewModel.
+private fun accionesCliente(vm: RegistroViewModel) = AccionesCliente(
+    onNombre = vm::cambiarNombre,
+    onTelefono = vm::cambiarTelefono,
+    onCorreo = vm::cambiarCorreo,
+    onDireccion = vm::cambiarDireccion,
+    onRegistrar = vm::registrarCliente
+)
+
+private fun accionesPedido(vm: RegistroViewModel) = AccionesPedido(
+    onElegirCliente = vm::elegirCliente,
+    onElegirProducto = vm::elegirProducto,
+    onDisminuir = vm::disminuirCantidad,
+    onAumentar = vm::aumentarCantidad,
+    onRegistrar = vm::registrarPedido
+)
+
+// Muestra cada aviso nuevo una vez como Snackbar. Al cerrarse, se avisa al ViewModel
+// para que lo borre de su estado.
+@Composable
+private fun MostrarAviso(
+    aviso: Aviso?,
+    snackbar: SnackbarHostState,
+    onTipo: (esError: Boolean) -> Unit,
+    onMostrado: () -> Unit
+) {
+    LaunchedEffect(aviso) {
+        if (aviso != null) {
+            onTipo(aviso.esError)
+            snackbar.showSnackbar(
+                message = aviso.texto,
+                withDismissAction = true,
+                duration = if (aviso.esError) SnackbarDuration.Long else SnackbarDuration.Short
+            )
+            onMostrado()
         }
     }
 }
@@ -163,15 +216,14 @@ fun AppPizzeria(
 // Kotlin elegiría ColumnScope.AnimatedVisibility, que anima expandiendo en vez de solo Fade In/Out.
 @Composable
 private fun ContenidoPrincipal(
-    estado: EstadoPantalla?,
     pantalla: Pantalla,
-    onRegistrarCliente: (String, String, String, String) -> Unit,
-    onRegistrarPedido: (Cliente, Producto, Int) -> Unit
+    cargando: Boolean,
+    contenidoDe: @Composable (Pantalla) -> Unit
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        // Carga inicial: todavía no hay estado.
+        // Carga inicial: el ViewModel todavía no publica datos.
         AnimatedVisibility(
-            visible = estado == null,
+            visible = cargando,
             enter = fadeIn(),
             exit = salidaPantalla,
             modifier = Modifier.align(Alignment.Center)
@@ -184,18 +236,11 @@ private fun ContenidoPrincipal(
         // inicial, la pantalla de inicio aparece con Fade In.
         for (opcion in Pantalla.entries) {
             AnimatedVisibility(
-                visible = estado != null && pantalla == opcion,
+                visible = !cargando && pantalla == opcion,
                 enter = entradaPantalla,
                 exit = salidaPantalla
             ) {
-                if (estado != null) {
-                    when (opcion) {
-                        Pantalla.INICIO -> PantallaInicio(estado.resumen)
-                        Pantalla.CLIENTES -> PantallaClientes(estado, onRegistrarCliente)
-                        Pantalla.PRODUCTOS -> PantallaProductos(estado)
-                        Pantalla.PEDIDOS -> PantallaPedidos(estado, onRegistrarPedido)
-                    }
-                }
+                contenidoDe(opcion)
             }
         }
     }
@@ -262,9 +307,12 @@ private fun CargaInicial() {
 @Composable
 private fun ProgresoOperacion(mensaje: String?) {
     // Se guarda el último mensaje para que el texto siga visible mientras la barra se desvanece
-    // (en ese momento mensaje ya es null).
+    // (en ese momento mensaje ya es null). Se actualiza en un efecto y no durante la composición
+    // (retroalimentación S6): la composición solo lee estado, nunca lo modifica.
     var ultimoMensaje by remember { mutableStateOf("") }
-    if (mensaje != null) ultimoMensaje = mensaje
+    LaunchedEffect(mensaje) {
+        if (mensaje != null) ultimoMensaje = mensaje
+    }
 
     AnimatedVisibility(visible = mensaje != null, enter = fadeIn(), exit = fadeOut()) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -276,21 +324,5 @@ private fun ProgresoOperacion(mensaje: String?) {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
         }
-    }
-}
-
-// Vista previa en Android Studio con los datos de demostración.
-@Preview(showBackground = true)
-@Composable
-private fun AppPizzeriaPreview() {
-    val pizzeria = crearPizzeriaInicial().apply { cargarDemostracion() }
-    PizzeriaAppTheme {
-        AppPizzeria(
-            estado = pizzeria.crearEstado(aviso = null),
-            onRegistrarCliente = { _, _, _, _ -> },
-            onRegistrarPedido = { _, _, _ -> },
-            onGenerarResumen = {},
-            onAvisoMostrado = {}
-        )
     }
 }

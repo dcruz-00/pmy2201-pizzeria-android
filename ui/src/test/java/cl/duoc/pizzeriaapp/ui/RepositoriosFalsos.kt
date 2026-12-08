@@ -1,0 +1,62 @@
+package cl.duoc.pizzeriaapp.ui
+
+import cl.duoc.pizzeriaapp.datos.ResultadoCliente
+import cl.duoc.pizzeriaapp.datos.ResumenPizzeria
+import cl.duoc.pizzeriaapp.modelo.Cliente
+import cl.duoc.pizzeriaapp.modelo.PedidoRegistrado
+import cl.duoc.pizzeriaapp.modelo.Producto
+import cl.duoc.pizzeriaapp.repositorio.ClienteRepository
+import cl.duoc.pizzeriaapp.repositorio.EstadoInventario
+import cl.duoc.pizzeriaapp.repositorio.PedidoRepository
+import cl.duoc.pizzeriaapp.repositorio.ProductoRepository
+import cl.duoc.pizzeriaapp.repositorio.ResultadoPedido
+import cl.duoc.pizzeriaapp.repositorio.ResumenRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+
+// Repositorios falsos para probar cada ViewModel aislado de la capa de datos. Son posibles
+// porque los ViewModels dependen de interfaces: aquí se controla qué responde cada repositorio
+// y se registra con qué datos lo llamaron.
+
+class ClienteRepositoryFalso(iniciales: List<Cliente> = emptyList()) : ClienteRepository {
+    override val clientes = MutableStateFlow(iniciales)
+    var respuesta: (Cliente) -> ResultadoCliente = { ResultadoCliente.Registrado(it) }
+    var antesDeResponder: suspend () -> Unit = {} // permite "congelar" la operación
+    val llamadas = mutableListOf<List<String>>()
+
+    override suspend fun registrar(nombre: String, telefono: String, correo: String, direccion: String): ResultadoCliente {
+        llamadas.add(listOf(nombre, telefono, correo, direccion))
+        antesDeResponder()
+        val resultado = respuesta(Cliente(nombre, telefono, correo, direccion))
+        if (resultado is ResultadoCliente.Registrado) clientes.value = clientes.value + resultado.cliente
+        return resultado
+    }
+}
+
+class PedidoRepositoryFalso : PedidoRepository {
+    override val pedidos = MutableStateFlow(emptyList<PedidoRegistrado>())
+    var respuesta: ResultadoPedido = ResultadoPedido.Rechazado("sin configurar")
+    val llamadas = mutableListOf<Triple<Cliente, Producto, Int>>()
+
+    override suspend fun registrar(cliente: Cliente, producto: Producto, cantidad: Int): ResultadoPedido {
+        llamadas.add(Triple(cliente, producto, cantidad))
+        return respuesta
+    }
+}
+
+class ProductoRepositoryFalso(
+    productos: List<Producto> = emptyList(),
+    inventario: EstadoInventario = EstadoInventario(emptyMap(), emptyList())
+) : ProductoRepository {
+    override val productos = MutableStateFlow(productos)
+    override val inventario = MutableStateFlow(inventario)
+}
+
+class ResumenRepositoryFalso(inicial: ResumenPizzeria) : ResumenRepository {
+    override val resumen = MutableStateFlow(inicial)
+    var antesDeResponder: suspend () -> Unit = {}
+
+    override suspend fun actualizar(): ResumenPizzeria {
+        antesDeResponder()
+        return resumen.value
+    }
+}

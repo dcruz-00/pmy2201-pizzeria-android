@@ -1,0 +1,73 @@
+package cl.duoc.pizzeriaapp.ui.comun
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+
+// Componentes visuales reutilizados por las pantallas. Solo presentación.
+
+// Estructura común de las pantallas. LazyColumn solo dibuja los elementos visibles.
+// Las claves (key) deben ser únicas dentro de cada LazyColumn.
+@Composable
+internal fun ListaPantalla(modifier: Modifier = Modifier, contenido: LazyListScope.() -> Unit) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        content = contenido
+    )
+}
+
+// Tarjeta con título: estructura común de formularios e inventario.
+@Composable
+internal fun Seccion(titulo: String, contenido: @Composable ColumnScope.() -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(titulo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            contenido()
+        }
+    }
+}
+
+@Composable
+internal fun CampoTexto(
+    etiqueta: String,
+    valor: String,
+    teclado: KeyboardType = KeyboardType.Text,
+    onCambio: (String) -> Unit
+) {
+    OutlinedTextField(
+        value = valor,
+        onValueChange = onCambio,
+        label = { Text(etiqueta) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = teclado),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+internal fun Titulo(texto: String) {
+    Text(
+        text = texto,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 8.dp)
+    )
+}

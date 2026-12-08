@@ -1,4 +1,4 @@
-package cl.duoc.pizzeriaapp.ui
+package cl.duoc.pizzeriaapp.ui.inicio
 
 import cl.duoc.pizzeriaapp.datos.ResumenPizzeria
 

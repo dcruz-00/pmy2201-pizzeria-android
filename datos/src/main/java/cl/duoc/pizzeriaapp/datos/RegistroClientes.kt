@@ -1,8 +1,18 @@
 package cl.duoc.pizzeriaapp.datos
 
 import cl.duoc.pizzeriaapp.modelo.Cliente
+import cl.duoc.pizzeriaapp.utilidades.erroresCliente
+import cl.duoc.pizzeriaapp.utilidades.formatearTelefono
+import cl.duoc.pizzeriaapp.utilidades.normalizarNombre
 
-// Registro de clientes sin duplicados (usa equals y hashCode de Cliente).
+// Resultado de registrar un cliente desde el formulario.
+sealed interface ResultadoCliente {
+    data class Registrado(val cliente: Cliente) : ResultadoCliente
+    data class YaRegistrado(val cliente: Cliente) : ResultadoCliente // mismo nombre y correo
+    data class Invalido(val errores: List<String>) : ResultadoCliente
+}
+
+// Responsabilidad única: guardar los clientes sin duplicados (usa equals y hashCode de Cliente).
 class RegistroClientes {
     private val clientes = linkedSetOf<Cliente>()
 
@@ -16,6 +26,23 @@ class RegistroClientes {
         if (clientes.add(nuevo)) return nuevo
         duplicadosEvitados++
         return clientes.first { it == nuevo }
+    }
+
+    // Registro desde el formulario: valida los datos y guarda al cliente con su teléfono en
+    // formato +56 (XXX) XXX-XXX. Si ya existe uno con el mismo nombre y correo, no se duplica.
+    fun registrar(nombre: String, telefono: String, correo: String, direccion: String): ResultadoCliente {
+        val errores = erroresCliente(nombre, telefono, correo, direccion)
+        if (errores.isNotEmpty()) return ResultadoCliente.Invalido(errores)
+
+        val cliente = Cliente(
+            normalizarNombre(nombre),
+            requireNotNull(formatearTelefono(telefono)), // ya validado por erroresCliente
+            correo.trim(),
+            direccion.trim()
+        )
+        val yaExistia = cliente in clientes
+        val registrado = registrar(cliente) // si ya existía, devuelve el original
+        return if (yaExistia) ResultadoCliente.YaRegistrado(registrado) else ResultadoCliente.Registrado(registrado)
     }
 
     // Busca por nombre y correo, con la misma regla de igualdad que Cliente.

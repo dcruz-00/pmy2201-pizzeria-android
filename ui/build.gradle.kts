@@ -42,14 +42,17 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.core)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
-    // ViewModel y LiveData: api porque el ViewModel (que hereda de ViewModel
-    // y expone LiveData) se usa desde MainActivity, en :app.
+    // ViewModel: api porque los ViewModels (MainViewModel, RegistroViewModel,
+    // ConsultaViewModel) y sus fábricas se usan desde MainActivity, en :app.
     api(libs.androidx.lifecycle.viewmodel.ktx)
-    api(libs.androidx.lifecycle.livedata.ktx)
+    // collectAsStateWithLifecycle(): AppPizzeria observa los StateFlow de los ViewModels.
+    implementation(libs.androidx.lifecycle.runtime.compose)
 
     // Corrutinas: viewModelScope y Dispatchers.Main en Android.
     implementation(libs.kotlinx.coroutines.android)
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     testImplementation(libs.junit)
+    // runTest y Dispatchers.setMain para probar los ViewModels en la JVM.
+    testImplementation(libs.kotlinx.coroutines.test)
 }
