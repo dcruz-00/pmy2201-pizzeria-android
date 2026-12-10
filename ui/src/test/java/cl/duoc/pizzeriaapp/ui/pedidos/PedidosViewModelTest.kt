@@ -13,10 +13,12 @@ import cl.duoc.pizzeriaapp.ui.PedidoRepositoryFalso
 import cl.duoc.pizzeriaapp.ui.ProductoRepositoryFalso
 import cl.duoc.pizzeriaapp.ui.ReglaDespachadorMain
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -179,6 +181,19 @@ class PedidosViewModelTest {
         assertTrue(estado.operacion.aviso!!.esError)
 
         assertEquals(listOf("avanzar" to 1001, "cancelar" to 1001), pedidos.cambiosPedidos)
+    }
+
+    @Test
+    fun solo_avisa_la_salida_a_reparto_cuando_el_pedido_queda_en_camino() = runTest {
+        observar()
+        pedidos.respuestaCambio = ResultadoCambioEstado.Actualizado(pedido(1001, EstadoPedido.LISTO), "listo")
+        viewModel.avanzarEstado(1001)
+        viewModel.avisoMostrado()
+        assertNull(withTimeoutOrNull(100) { viewModel.salidasAReparto.first() })
+
+        pedidos.respuestaCambio = ResultadoCambioEstado.Actualizado(pedido(1001, EstadoPedido.EN_CAMINO, "Pedro"), "en camino")
+        viewModel.avanzarEstado(1001)
+        assertEquals(1001, viewModel.salidasAReparto.first())
     }
 
     @Test

@@ -2,6 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Servicio en primer plano (semana 8). shortService no necesita un permiso adicional
+         de tipo, como sí lo necesitan dataSync o location. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Mostrar notificaciones (Android 13+). Además se pide al usuario en tiempo de ejecución. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:name=".PizzeriaApplication"
         android:allowBackup="true"
@@ -47,6 +53,12 @@
             android:name=".actividades.ProductosActivity"
             android:exported="false"
             android:parentActivityName=".actividades.MainActivity" />
+
+        <!-- Seguimiento de repartos. exported="false": solo esta app puede iniciarlo. -->
+        <service
+            android:name=".servicios.SeguimientoPedidoService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
     </application>
 
 </manifest>

@@ -1,0 +1,90 @@
+package cl.duoc.pizzeriaapp.servicios
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.TaskStackBuilder
+import androidx.core.content.ContextCompat
+import cl.duoc.pizzeriaapp.R
+import cl.duoc.pizzeriaapp.actividades.PedidosActivity
+
+// Notificaciones de la app (semana 8). Hay dos canales para que el usuario controle cada tipo
+// por separado en los ajustes del teléfono:
+// - Estado de los pedidos: avisos al cliente (en camino, entregado). Suenan.
+// - Seguimiento de repartos: notificación fija del servicio en primer plano. Silenciosa.
+object Notificaciones {
+
+    private const val CANAL_PEDIDOS = "estado_pedidos"
+    private const val CANAL_SEGUIMIENTO = "seguimiento_repartos"
+
+    // ID de la notificación del servicio. Las de pedidos usan el N° del pedido (1001...),
+    // así "en camino" y "entregado" del mismo pedido ocupan la misma notificación.
+    const val ID_SERVICIO = 1
+
+    // Los canales existen desde Android 8 (API 26). Crearlos de nuevo no cambia nada, por eso
+    // se llama sin problema cada vez que parte la app (PizzeriaApplication.onCreate).
+    fun crearCanales(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val gestor = context.getSystemService(NotificationManager::class.java)
+        gestor.createNotificationChannels(
+            listOf(
+                NotificationChannel(CANAL_PEDIDOS, "Estado de los pedidos", NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = "Avisos cuando un pedido va en camino o llega." },
+                NotificationChannel(CANAL_SEGUIMIENTO, "Seguimiento de repartos", NotificationManager.IMPORTANCE_LOW)
+                    .apply { description = "Notificación fija mientras hay pedidos en camino." }
+            )
+        )
+    }
+
+    // Desde Android 13 (API 33) mostrar notificaciones requiere el permiso POST_NOTIFICATIONS,
+    // que el usuario concede en tiempo de ejecución (lo pide PedidosActivity).
+    fun permitidas(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+
+    // Notificación fija del servicio en primer plano. Android la exige mientras el servicio
+    // corre; así el usuario sabe que la app está trabajando aunque no la vea.
+    fun deServicio(context: Context, enCamino: Int): Notification =
+        NotificationCompat.Builder(context, CANAL_SEGUIMIENTO)
+            .setSmallIcon(R.drawable.ic_notificacion)
+            .setContentTitle("Seguimiento de repartos")
+            .setContentText(if (enCamino == 1) "1 pedido en camino" else "$enCamino pedidos en camino")
+            .setOngoing(true)
+            .setContentIntent(abrirPedidos(context))
+            .build()
+
+    // Aviso al cliente. Si no hay permiso, no se muestra (el servicio sigue funcionando igual).
+    fun avisarCliente(context: Context, aviso: AvisoReparto) {
+        if (!permitidas(context)) return
+        val notificacion = NotificationCompat.Builder(context, CANAL_PEDIDOS)
+            .setSmallIcon(R.drawable.ic_notificacion)
+            .setContentTitle(aviso.titulo)
+            .setContentText(aviso.texto)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(aviso.texto))
+            .setAutoCancel(true) // se cierra al tocarla
+            .setContentIntent(abrirPedidos(context))
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(aviso.pedidoId, notificacion)
+        } catch (e: SecurityException) {
+            // El usuario quitó el permiso justo entre la revisión y el aviso: no se muestra.
+        }
+    }
+
+    // Al tocar una notificación se abre la pantalla de pedidos con la principal debajo
+    // (TaskStackBuilder usa parentActivityName del manifest), así "atrás" vuelve al inicio.
+    // FLAG_IMMUTABLE: otra app no puede modificar el intent (obligatorio desde Android 12).
+    private fun abrirPedidos(context: Context): PendingIntent? =
+        TaskStackBuilder.create(context)
+            .addNextIntentWithParentStack(Intent(context, PedidosActivity::class.java))
+            .getPendingIntent(0, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+}

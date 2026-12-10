@@ -21,10 +21,13 @@ import cl.duoc.pizzeriaapp.ui.comun.nombreVisible
 import cl.duoc.pizzeriaapp.utilidades.errorCantidad
 import cl.duoc.pizzeriaapp.utilidades.errorNotas
 import cl.duoc.pizzeriaapp.utilidades.formatearCLP
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
@@ -133,6 +136,13 @@ class PedidosViewModel(
     private val operaciones = ControlOperaciones(viewModelScope)
     private val formulario = MutableStateFlow(FormularioPedido())
 
+    // Evento de una sola vez (semana 8): N° de cada pedido que sale a reparto. PedidosActivity
+    // lo recibe e inicia el servicio de seguimiento. Es un Channel y no parte del estado porque
+    // debe atenderse una sola vez (no repetirse al girar). Con BUFFERED, si la Activity no está
+    // escuchando en ese momento, el evento espera hasta que vuelva.
+    private val _salidasAReparto = Channel<Int>(Channel.BUFFERED)
+    val salidasAReparto: Flow<Int> = _salidasAReparto.receiveAsFlow()
+
     // null mientras se cargan los datos iniciales.
     val estado: StateFlow<EstadoPedidos?> =
         combine(
@@ -193,7 +203,13 @@ class PedidosViewModel(
     // ===================== Acciones de la lista =====================
 
     fun avanzarEstado(id: Int) {
-        operaciones.ejecutar("Actualizando pedido N° $id...") { avisoDe(pedidos.avanzarEstado(id)) }
+        operaciones.ejecutar("Actualizando pedido N° $id...") {
+            val resultado = pedidos.avanzarEstado(id)
+            if (resultado is ResultadoCambioEstado.Actualizado && resultado.pedido.estado == EstadoPedido.EN_CAMINO) {
+                _salidasAReparto.send(id)
+            }
+            avisoDe(resultado)
+        }
     }
 
     fun cancelar(id: Int) {
