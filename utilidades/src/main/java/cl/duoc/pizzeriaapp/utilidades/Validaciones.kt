@@ -95,3 +95,23 @@ fun erroresCliente(nombre: String, telefono: String, correo: String, direccion: 
             add("Dirección: entre ${RANGO_LARGO_DIRECCION.first} y ${RANGO_LARGO_DIRECCION.last} caracteres.")
         }
     }
+// ===================== Formulario de pedido (semana 8) =====================
+// Cada función devuelve el mensaje de error del campo, o null si es válido. El ViewModel las
+// llama cada vez que cambia el texto (validación en tiempo real), así el error aparece y
+// desaparece mientras el usuario escribe, sin esperar a que confirme.
+
+fun errorCantidad(texto: String, maximo: Int): String? {
+    val cantidad = texto.trim().toIntOrNull()
+    return when {
+        texto.isBlank() -> "Ingresa la cantidad."
+        cantidad == null -> "Solo números enteros."
+        cantidad !in 1..maximo -> "Entre 1 y $maximo unidades."
+        else -> null
+    }
+}
+
+// Las notas son opcionales; solo se limita el largo.
+fun errorNotas(texto: String, maximo: Int): String? {
+    val largo = texto.trim().length
+    return if (largo > maximo) "Máximo $maximo caracteres (tienes $largo)." else null
+}

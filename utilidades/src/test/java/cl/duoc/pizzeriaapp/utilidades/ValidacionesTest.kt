@@ -64,4 +64,21 @@ class ValidacionesTest {
         assertEquals("$10.490", formatearCLP(10490))
         assertEquals("$0", formatearCLP(0))
     }
+
+    @Test
+    fun cantidad_del_pedido_se_valida_mientras_se_escribe() {
+        assertNull(errorCantidad("3", maximo = 10))
+        assertNull(errorCantidad(" 10 ", maximo = 10))
+        assertEquals("Ingresa la cantidad.", errorCantidad("", maximo = 10))
+        assertEquals("Solo números enteros.", errorCantidad("2,5", maximo = 10))
+        assertEquals("Entre 1 y 10 unidades.", errorCantidad("0", maximo = 10))
+        assertEquals("Entre 1 y 10 unidades.", errorCantidad("11", maximo = 10))
+    }
+
+    @Test
+    fun notas_del_pedido_son_opcionales_pero_tienen_largo_maximo() {
+        assertNull(errorNotas("", maximo = 5))
+        assertNull(errorNotas("  hola  ", maximo = 5)) // se cuentan sin espacios de los extremos
+        assertEquals("Máximo 5 caracteres (tienes 6).", errorNotas("timbre", maximo = 5))
+    }
 }

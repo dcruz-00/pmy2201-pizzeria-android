@@ -9,16 +9,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cl.duoc.pizzeriaapp.ui.clientes.AccionesCliente
+import cl.duoc.pizzeriaapp.ui.clientes.ClientesViewModel
+import cl.duoc.pizzeriaapp.ui.clientes.PantallaClientes
 import cl.duoc.pizzeriaapp.ui.comun.MarcoPantalla
 import cl.duoc.pizzeriaapp.ui.consulta.ConsultaViewModel
 import cl.duoc.pizzeriaapp.ui.consulta.PantallaProductos
 import cl.duoc.pizzeriaapp.ui.inicio.MainViewModel
 import cl.duoc.pizzeriaapp.ui.inicio.PantallaInicio
-import cl.duoc.pizzeriaapp.ui.registro.AccionesCliente
-import cl.duoc.pizzeriaapp.ui.registro.AccionesPedido
-import cl.duoc.pizzeriaapp.ui.registro.PantallaClientes
-import cl.duoc.pizzeriaapp.ui.registro.PantallaPedidos
-import cl.duoc.pizzeriaapp.ui.registro.RegistroViewModel
+import cl.duoc.pizzeriaapp.ui.pedidos.AccionesPedido
+import cl.duoc.pizzeriaapp.ui.pedidos.PantallaPedidos
+import cl.duoc.pizzeriaapp.ui.pedidos.PedidosViewModel
 import cl.duoc.pizzeriaapp.ui.repartidores.PantallaRepartidores
 import cl.duoc.pizzeriaapp.ui.repartidores.RepartidoresViewModel
 
@@ -49,7 +50,7 @@ fun AppInicio(viewModel: MainViewModel, onIrA: (Destino) -> Unit) {
 }
 
 @Composable
-fun AppClientes(viewModel: RegistroViewModel, onVolver: () -> Unit) {
+fun AppClientes(viewModel: ClientesViewModel, onVolver: () -> Unit) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     MarcoPantalla(
         titulo = Destino.CLIENTES.titulo,
@@ -66,15 +67,16 @@ fun AppClientes(viewModel: RegistroViewModel, onVolver: () -> Unit) {
                     onTelefono = viewModel::cambiarTelefono,
                     onCorreo = viewModel::cambiarCorreo,
                     onDireccion = viewModel::cambiarDireccion,
-                    onRegistrar = viewModel::registrarCliente
+                    onRegistrar = viewModel::registrar
                 )
             )
         }
     }
 }
 
+// onCompartir: la Activity envía el texto a otra app con un intent implícito (ACTION_SEND).
 @Composable
-fun AppPedidos(viewModel: RegistroViewModel, onVolver: () -> Unit) {
+fun AppPedidos(viewModel: PedidosViewModel, onVolver: () -> Unit, onCompartir: (String) -> Unit) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     MarcoPantalla(
         titulo = Destino.PEDIDOS.titulo,
@@ -89,9 +91,12 @@ fun AppPedidos(viewModel: RegistroViewModel, onVolver: () -> Unit) {
                 AccionesPedido(
                     onElegirCliente = viewModel::elegirCliente,
                     onElegirProducto = viewModel::elegirProducto,
-                    onDisminuir = viewModel::disminuirCantidad,
-                    onAumentar = viewModel::aumentarCantidad,
-                    onRegistrar = viewModel::registrarPedido
+                    onCantidad = viewModel::cambiarCantidad,
+                    onNotas = viewModel::cambiarNotas,
+                    onRegistrar = viewModel::registrar,
+                    onAvanzar = viewModel::avanzarEstado,
+                    onCancelar = viewModel::cancelar,
+                    onCompartir = onCompartir
                 )
             )
         }

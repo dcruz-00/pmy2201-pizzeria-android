@@ -45,20 +45,30 @@ internal fun Seccion(titulo: String, contenido: @Composable ColumnScope.() -> Un
     }
 }
 
+// OutlinedTextField de Material 3 con el estilo común de la app.
+// - error: mensaje del campo (validación en tiempo real); lo pinta en rojo y lo muestra debajo.
+// - ayuda: texto de apoyo bajo el campo cuando no hay error (por ejemplo, "Entre 1 y 10").
 @Composable
 internal fun CampoTexto(
     etiqueta: String,
     valor: String,
     teclado: KeyboardType = KeyboardType.Text,
-    onCambio: (String) -> Unit
+    onCambio: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    error: String? = null,
+    ayuda: String? = null,
+    unaLinea: Boolean = true
 ) {
+    val textoInferior = error ?: ayuda
     OutlinedTextField(
         value = valor,
         onValueChange = onCambio,
         label = { Text(etiqueta) },
-        singleLine = true,
+        singleLine = unaLinea,
+        isError = error != null,
+        supportingText = if (textoInferior != null) { { Text(textoInferior) } } else null,
         keyboardOptions = KeyboardOptions(keyboardType = teclado),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     )
 }
 

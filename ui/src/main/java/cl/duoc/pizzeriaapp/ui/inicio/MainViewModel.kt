@@ -27,7 +27,7 @@ class MainViewModel(private val repositorio: ResumenRepository) : ViewModel() {
     private val operaciones = ControlOperaciones(viewModelScope)
 
     // null mientras se cargan los datos iniciales (la pantalla muestra "Cargando datos...").
-    // El resumen se actualiza solo: cuando RegistroViewModel registra un cliente o un pedido,
+    // El resumen se actualiza solo: cuando ClientesViewModel o PedidosViewModel registran algo,
     // el repositorio emite un resumen nuevo y este estado cambia sin que nadie lo pida.
     // WhileSubscribed(5000): si la pantalla deja de observar (por ejemplo, al girar el teléfono),
     // se espera 5 s antes de dejar de escuchar al repositorio.

@@ -1,9 +1,12 @@
 package cl.duoc.pizzeriaapp.ui
 
 import cl.duoc.pizzeriaapp.repositorio.ContenedorDatos
+import cl.duoc.pizzeriaapp.ui.clientes.ClientesViewModel
 import cl.duoc.pizzeriaapp.ui.consulta.ConsultaViewModel
 import cl.duoc.pizzeriaapp.ui.inicio.MainViewModel
-import cl.duoc.pizzeriaapp.ui.registro.RegistroViewModel
+import cl.duoc.pizzeriaapp.ui.pedidos.EstadoPedidos
+import cl.duoc.pizzeriaapp.ui.pedidos.PedidosViewModel
+import cl.duoc.pizzeriaapp.ui.repartidores.RepartidoresViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -18,7 +21,9 @@ import java.time.LocalDate
 
 // Pruebas de integración de las tres capas: ViewModel -> repositorio real -> modelo.
 // Se arma la app igual que en PizzeriaApplication (un contenedor compartido), sin latencia
-// y con fecha fija, y se verifica que una acción en un ViewModel llegue a los otros dos.
+// y con fecha fija, y se verifica que una acción en un ViewModel llegue a los demás.
+// Semana 8: cada Activity tiene su ViewModel; aunque estén en pantallas distintas, comparten
+// los repositorios, así que lo que se hace en una se ve en las otras.
 @OptIn(ExperimentalCoroutinesApi::class)
 class IntegracionViewModelsTest {
 
@@ -31,47 +36,55 @@ class IntegracionViewModelsTest {
 
     private val datos = ContenedorDatos(latenciaMs = 0, hoy = { LocalDate.of(2026, 11, 15) })
     private val inicio by lazy { MainViewModel(datos.resumen) }
-    private val registro by lazy { RegistroViewModel(datos.clientes, datos.pedidos, datos.productos) }
+    private val clientes by lazy { ClientesViewModel(datos.clientes) }
+    private val pedidos by lazy { PedidosViewModel(datos.clientes, datos.pedidos, datos.productos) }
     private val consulta by lazy { ConsultaViewModel(datos.productos) }
+    private val repartidores by lazy { RepartidoresViewModel(datos.repartidores) }
 
     @Test
-    fun la_carga_inicial_llega_a_los_tres_viewmodels() = runTest {
+    fun la_carga_inicial_llega_a_todos_los_viewmodels() = runTest {
         assertEquals(
             "Hay 2 clientes registrados y 2 pedidos realizados. Último cliente registrado: Luis Soto.",
             inicio.estado.filterNotNull().first().resumen
         )
-        val estadoRegistro = registro.estado.filterNotNull().first()
-        assertEquals(listOf(1003, 1001), estadoRegistro.pedidos.map { it.id })
-        assertTrue(estadoRegistro.pedidos.last().detalle.endsWith("(combinado: N° 1001 + N° 1002)"))
+        assertEquals(2, clientes.estado.filterNotNull().first().clientes.size)
+        val estadoPedidos = pedidos.estado.filterNotNull().first()
+        assertEquals(listOf(1003, 1001), estadoPedidos.pedidos.map { it.id })
+        assertTrue(estadoPedidos.pedidos.last().detalle.contains("(combinado: N° 1001 + N° 1002)"))
         assertEquals(10, consulta.estado.filterNotNull().first().productos.size)
+        assertEquals(3, repartidores.estado.filterNotNull().first().disponibles)
     }
 
     @Test
     fun registrar_cliente_y_pedido_actualiza_inicio_y_productos() = runTest {
         val sinPrisa = UnconfinedTestDispatcher(testScheduler)
         backgroundScope.launch(sinPrisa) { inicio.estado.collect {} }
-        backgroundScope.launch(sinPrisa) { registro.estado.collect {} }
+        backgroundScope.launch(sinPrisa) { clientes.estado.collect {} }
+        backgroundScope.launch(sinPrisa) { pedidos.estado.collect {} }
         backgroundScope.launch(sinPrisa) { consulta.estado.collect {} }
-        registro.estado.filterNotNull().first()
+        clientes.estado.filterNotNull().first()
 
-        // 1. Cliente nuevo desde RegistroViewModel.
-        registro.cambiarNombre("Marta Díaz")
-        registro.cambiarTelefono("934567890")
-        registro.cambiarCorreo("marta@mail.cl")
-        registro.cambiarDireccion("Irarrázaval 789")
-        registro.registrarCliente()
-        val conCliente = registro.estado.first { it?.operacion?.aviso != null && it.clientes.size == 3 }!!
+        // 1. Cliente nuevo desde ClientesViewModel (ClientesActivity).
+        clientes.cambiarNombre("Marta Díaz")
+        clientes.cambiarTelefono("934567890")
+        clientes.cambiarCorreo("marta@mail.cl")
+        clientes.cambiarDireccion("Irarrázaval 789")
+        clientes.registrar()
+        val conCliente = clientes.estado.first { it?.operacion?.aviso != null && it.clientes.size == 3 }!!
         assertEquals("Cliente Marta Díaz registrado.", conCliente.operacion.aviso?.texto)
-        assertEquals("Marta Díaz", conCliente.formularioPedido.cliente?.nombre) // propuesto para el pedido
-        registro.avisoMostrado()
 
-        // 2. Pedido de 2 Napolitanas para ella.
-        val napolitana = conCliente.productos.first { it.producto.nombre == "Napolitana" }.producto
-        registro.elegirProducto(napolitana)
-        registro.aumentarCantidad()
-        registro.registrarPedido()
-        val conPedido = registro.estado.first { it?.operacion?.aviso != null && it.pedidos.size == 3 }!!
-        assertEquals("N° 1004 · Marta Díaz", conPedido.pedidos.first().titulo)
+        // PedidosViewModel (otra Activity) la propone para el pedido sin que nadie se lo diga.
+        val formulario = pedidos.estado.first { it?.clientes?.size == 3 }!!
+        assertEquals("Marta Díaz", formulario.formulario.cliente?.nombre)
+
+        // 2. Pedido de 2 Napolitanas para ella, con la cantidad escrita en el campo de texto.
+        val napolitana = formulario.productos.first { it.producto.nombre == "Napolitana" }.producto
+        pedidos.elegirProducto(napolitana)
+        pedidos.cambiarCantidad("2")
+        pedidos.registrar()
+        val conPedido = pedidos.estado.first { it?.operacion?.aviso != null && it.pedidos.size == 3 }!!
+        assertEquals("Pedido N° 1004", conPedido.pedidos.first().numero)
+        assertEquals("Marta Díaz", conPedido.pedidos.first().cliente)
 
         // 3. MainViewModel y ConsultaViewModel se enteran solos, a través del repositorio.
         assertEquals(
@@ -82,4 +95,41 @@ class IntegracionViewModelsTest {
         assertEquals("1 (stock bajo)", productos.stock.first { it.ingrediente == "tomate" }.cantidad)
         assertEquals("2 (stock bajo)", productos.stock.first { it.ingrediente == "aceitunas" }.cantidad)
     }
+
+    @Test
+    fun enviar_un_pedido_a_reparto_ocupa_al_repartidor_y_entregarlo_lo_libera() = runTest {
+        val sinPrisa = UnconfinedTestDispatcher(testScheduler)
+        backgroundScope.launch(sinPrisa) { pedidos.estado.collect {} }
+        backgroundScope.launch(sinPrisa) { repartidores.estado.collect {} }
+        pedidos.estado.filterNotNull().first()
+
+        // Pedido 1003 (Luis): En preparación -> Listo -> En camino. Cada paso espera a que la
+        // operación termine (aviso publicado): mientras sigue en curso, otro toque se ignora.
+        pedidos.avanzarEstado(1003)
+        terminado(1003, "Listo")
+        pedidos.avanzarEstado(1003)
+        val enCamino = terminado(1003, "En camino con Pedro")
+        assertTrue(enCamino.operacion.aviso!!.texto.contains("va en camino con Pedro"))
+        assertEquals("Confirmar entrega", fila(enCamino, 1003)?.accionAvanzar)
+
+        // RepartidoresViewModel (otra Activity) ve a Pedro ocupado con ese pedido.
+        val ocupado = repartidores.estado.first { it?.disponibles == 2 }!!
+        assertEquals("En reparto: pedido N° 1003", ocupado.repartidores.first { it.nombre == "Pedro" }.estado)
+
+        // Entregado: Pedro vuelve a estar disponible.
+        pedidos.avanzarEstado(1003)
+        terminado(1003, "Entregado")
+        assertEquals(3, repartidores.estado.first { it?.disponibles == 3 }!!.disponibles)
+    }
+
+    // Espera a que el pedido llegue al estado y a que la operación publique su aviso; luego
+    // marca el aviso como mostrado, como hace la pantalla después del Snackbar.
+    private suspend fun terminado(id: Int, estado: String): EstadoPedidos {
+        val actual = pedidos.estado.first { fila(it, id)?.estado == estado && it?.operacion?.aviso != null }!!
+        pedidos.avisoMostrado()
+        return actual
+    }
+
+    private fun fila(estado: EstadoPedidos?, id: Int) =
+        estado?.pedidos?.firstOrNull { it.id == id }
 }

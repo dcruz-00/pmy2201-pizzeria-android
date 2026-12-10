@@ -1,12 +1,8 @@
-package cl.duoc.pizzeriaapp.ui.registro
+package cl.duoc.pizzeriaapp.ui.clientes
 
 import cl.duoc.pizzeriaapp.datos.ResultadoCliente
 import cl.duoc.pizzeriaapp.modelo.Cliente
-import cl.duoc.pizzeriaapp.modelo.Pizza
-import cl.duoc.pizzeriaapp.repositorio.ResultadoPedido
 import cl.duoc.pizzeriaapp.ui.ClienteRepositoryFalso
-import cl.duoc.pizzeriaapp.ui.PedidoRepositoryFalso
-import cl.duoc.pizzeriaapp.ui.ProductoRepositoryFalso
 import cl.duoc.pizzeriaapp.ui.ReglaDespachadorMain
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,23 +18,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+// Pruebas del formulario de clientes (venían de RegistroViewModelTest, semana 7).
 @OptIn(ExperimentalCoroutinesApi::class)
-class RegistroViewModelTest {
+class ClientesViewModelTest {
 
     @get:Rule
     val reglaMain = ReglaDespachadorMain()
 
-    // by lazy: el ViewModel se crea dentro del test, cuando la regla ya instaló Dispatchers.Main.
-    // Si se creara al construir la clase, viewModelScope quedaría ligado al Main real (que no
-    // existe en la JVM) y el estado nunca se publicaría.
-
     private val ana = Cliente("Ana Pérez", "+56 (912) 345-678", "ana@mail.cl", "Av. Providencia 123")
     private val luis = Cliente("Luis Soto", "+56 (223) 456-789", "luis@mail.cl", "Los Leones 456")
-    private val pepperoni = Pizza("Pepperoni", 8990, mapOf("masa" to 1))
 
     private val clientes = ClienteRepositoryFalso(listOf(ana, luis))
-    private val pedidos = PedidoRepositoryFalso()
-    private val viewModel by lazy { RegistroViewModel(clientes, pedidos, ProductoRepositoryFalso(listOf(pepperoni))) }
+    // by lazy: se crea dentro del test, cuando la regla ya instaló Dispatchers.Main.
+    private val viewModel by lazy { ClientesViewModel(clientes) }
 
     // stateIn(WhileSubscribed) solo trabaja si alguien observa: se simula la pantalla.
     private fun TestScope.observar() {
@@ -64,9 +56,9 @@ class RegistroViewModelTest {
     fun datos_invalidos_muestran_errores_y_no_llaman_al_repositorio() = runTest {
         observar()
         viewModel.cambiarNombre("A1")
-        viewModel.registrarCliente()
+        viewModel.registrar()
 
-        assertEquals(4, estado.formularioCliente.errores.size)
+        assertEquals(4, estado.formulario.errores.size)
         assertTrue(clientes.llamadas.isEmpty())
     }
 
@@ -74,9 +66,9 @@ class RegistroViewModelTest {
     fun registro_exitoso_limpia_el_formulario_y_avisa() = runTest {
         observar()
         llenarFormularioValido()
-        viewModel.registrarCliente()
+        viewModel.registrar()
 
-        assertEquals(FormularioCliente(), estado.formularioCliente)
+        assertEquals(FormularioCliente(), estado.formulario)
         assertEquals("Cliente Marta Díaz registrado.", estado.operacion.aviso?.texto)
         assertFalse(estado.operacion.aviso!!.esError)
         assertEquals("Marta Díaz", estado.clientes.first().nombre)
@@ -87,9 +79,9 @@ class RegistroViewModelTest {
         observar()
         clientes.respuesta = { ResultadoCliente.YaRegistrado(it) }
         llenarFormularioValido()
-        viewModel.registrarCliente()
+        viewModel.registrar()
 
-        assertEquals("Marta Díaz", estado.formularioCliente.nombre)
+        assertEquals("Marta Díaz", estado.formulario.nombre)
         assertTrue(estado.operacion.aviso!!.esError)
     }
 
@@ -100,58 +92,23 @@ class RegistroViewModelTest {
         clientes.antesDeResponder = { respuestaPendiente.await() }
         llenarFormularioValido()
 
-        viewModel.registrarCliente()
+        viewModel.registrar()
         assertEquals("Registrando cliente...", estado.operacion.mensajeCarga)
-        assertFalse(estado.puedeRegistrarCliente)
-        viewModel.registrarCliente() // doble toque: se ignora
+        assertFalse(estado.puedeRegistrar)
+        viewModel.registrar() // doble toque: se ignora
         assertEquals(1, clientes.llamadas.size)
 
         respuestaPendiente.complete(Unit)
         advanceUntilIdle()
         assertNull(estado.operacion.mensajeCarga)
-        assertTrue(estado.puedeRegistrarCliente)
-    }
-
-    @Test
-    fun pedido_usa_el_ultimo_cliente_si_no_se_elige_otro() = runTest {
-        observar()
-        pedidos.respuesta = ResultadoPedido.Rechazado("cualquiera")
-        viewModel.elegirProducto(pepperoni)
-        viewModel.aumentarCantidad()
-        viewModel.registrarPedido()
-
-        assertEquals(Triple(luis, pepperoni, 2), pedidos.llamadas.single())
-    }
-
-    @Test
-    fun pedido_sin_ingredientes_muestra_los_faltantes() = runTest {
-        observar()
-        pedidos.respuesta = ResultadoPedido.SinIngredientes(mapOf("pepperoni" to 1))
-        viewModel.elegirCliente(ana)
-        viewModel.elegirProducto(pepperoni)
-        viewModel.registrarPedido()
-
-        assertEquals("No alcanzan los ingredientes. Faltan: pepperoni (1)", estado.operacion.aviso?.texto)
-        assertEquals(ana, pedidos.llamadas.single().first)
-    }
-
-    @Test
-    fun sin_producto_no_se_puede_registrar_y_la_cantidad_queda_entre_1_y_10() = runTest {
-        observar()
-        assertFalse(estado.puedeRegistrarPedido)
-
-        viewModel.disminuirCantidad()
-        assertEquals(1, estado.formularioPedido.cantidad)
-        repeat(15) { viewModel.aumentarCantidad() }
-        assertEquals(CANTIDAD_MAXIMA_PEDIDO, estado.formularioPedido.cantidad)
-        assertFalse(estado.puedeAumentarCantidad)
+        assertTrue(estado.puedeRegistrar)
     }
 
     @Test
     fun avisoMostrado_borra_el_aviso() = runTest {
         observar()
         llenarFormularioValido()
-        viewModel.registrarCliente()
+        viewModel.registrar()
         viewModel.avisoMostrado()
         assertNull(estado.operacion.aviso)
     }
