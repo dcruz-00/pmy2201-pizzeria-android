@@ -2,6 +2,7 @@ package cl.duoc.pizzeriaapp.datos
 
 import cl.duoc.pizzeriaapp.inventario.Inventario
 import cl.duoc.pizzeriaapp.modelo.Cliente
+import cl.duoc.pizzeriaapp.modelo.EstadoPedido
 import cl.duoc.pizzeriaapp.modelo.LineaPedido
 import cl.duoc.pizzeriaapp.modelo.Pedido
 import java.time.LocalDate
@@ -72,5 +73,18 @@ class RegistroPedidos(private val inventario: Inventario) {
         return combinado
     }
 
-    fun totalVendido(): Int = pedidos.sumOf { it.calcularTotal().total }
+    // Cancela un pedido que todavía no sale a reparto. Los ingredientes no se devuelven al
+    // inventario: se descontaron al registrar el pedido y se asume que ya se usaron.
+    // Lanza IllegalArgumentException si no existe e IllegalStateException si ya no se puede cancelar.
+    fun cancelar(id: Int): Pedido {
+        val pedido = requireNotNull(buscar(id)) { "No existe el pedido N° $id." }
+        check(pedido.cambiarEstado(EstadoPedido.CANCELADO)) {
+            "El pedido N° $id no se puede cancelar: está ${pedido.estado.etiqueta.lowercase()}."
+        }
+        return pedido
+    }
+
+    // Los pedidos cancelados no suman a lo vendido.
+    fun totalVendido(): Int =
+        pedidos.filter { it.estado != EstadoPedido.CANCELADO }.sumOf { it.calcularTotal().total }
 }

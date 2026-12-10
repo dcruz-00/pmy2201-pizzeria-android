@@ -5,6 +5,7 @@ import cl.duoc.pizzeriaapp.repositorio.local.FuenteDatosLocal
 import cl.duoc.pizzeriaapp.repositorio.local.LATENCIA_SIMULADA_MS
 import cl.duoc.pizzeriaapp.repositorio.local.PedidoRepositoryLocal
 import cl.duoc.pizzeriaapp.repositorio.local.ProductoRepositoryLocal
+import cl.duoc.pizzeriaapp.repositorio.local.RepartidorRepositoryLocal
 import cl.duoc.pizzeriaapp.repositorio.local.ResumenRepositoryLocal
 import java.time.LocalDate
 
@@ -22,4 +23,5 @@ class ContenedorDatos(
     val productos: ProductoRepository = ProductoRepositoryLocal(fuente)
     val pedidos: PedidoRepository = PedidoRepositoryLocal(fuente)
     val resumen: ResumenRepository = ResumenRepositoryLocal(fuente)
+    val repartidores: RepartidorRepository = RepartidorRepositoryLocal(fuente)
 }

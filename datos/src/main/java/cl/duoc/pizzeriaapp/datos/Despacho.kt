@@ -5,8 +5,8 @@ import cl.duoc.pizzeriaapp.modelo.Pedido
 import cl.duoc.pizzeriaapp.modelo.Repartidor
 
 // Responsabilidad única: el ciclo de entrega de un pedido (lógica de las semanas 1 a 3).
-// Estaba dentro de Pizzeria; la app todavía no lo usa desde la interfaz.
-class Despacho(private val repartidores: List<Repartidor>) {
+// Desde la semana 8 lo usan la pantalla de pedidos y el servicio de seguimiento.
+class Despacho(val repartidores: List<Repartidor>) {
 
     // Repartidor disponible más cercano: se ordena por distancia y find toma el primero libre.
     fun asignarRepartidor(): Repartidor? =
@@ -35,6 +35,7 @@ class Despacho(private val repartidores: List<Repartidor>) {
                 }
             }
             EstadoPedido.ENTREGADO -> "El pedido N° $id ya fue entregado."
+            EstadoPedido.CANCELADO -> "El pedido N° $id está cancelado."
         }
     }
 }

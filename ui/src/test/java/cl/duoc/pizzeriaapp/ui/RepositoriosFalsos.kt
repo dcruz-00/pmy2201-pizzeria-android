@@ -9,6 +9,7 @@ import cl.duoc.pizzeriaapp.repositorio.ClienteRepository
 import cl.duoc.pizzeriaapp.repositorio.EstadoInventario
 import cl.duoc.pizzeriaapp.repositorio.PedidoRepository
 import cl.duoc.pizzeriaapp.repositorio.ProductoRepository
+import cl.duoc.pizzeriaapp.repositorio.ResultadoCambioEstado
 import cl.duoc.pizzeriaapp.repositorio.ResultadoPedido
 import cl.duoc.pizzeriaapp.repositorio.ResumenRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,10 +37,24 @@ class PedidoRepositoryFalso : PedidoRepository {
     override val pedidos = MutableStateFlow(emptyList<PedidoRegistrado>())
     var respuesta: ResultadoPedido = ResultadoPedido.Rechazado("sin configurar")
     val llamadas = mutableListOf<Triple<Cliente, Producto, Int>>()
+    val notasRecibidas = mutableListOf<String?>()
+    var respuestaCambio: ResultadoCambioEstado = ResultadoCambioEstado.Rechazado("sin configurar")
+    val cambiosPedidos = mutableListOf<Pair<String, Int>>() // ("avanzar" o "cancelar", N° de pedido)
 
-    override suspend fun registrar(cliente: Cliente, producto: Producto, cantidad: Int): ResultadoPedido {
+    override suspend fun registrar(cliente: Cliente, producto: Producto, cantidad: Int, notas: String?): ResultadoPedido {
         llamadas.add(Triple(cliente, producto, cantidad))
+        notasRecibidas.add(notas)
         return respuesta
+    }
+
+    override suspend fun avanzarEstado(id: Int): ResultadoCambioEstado {
+        cambiosPedidos.add("avanzar" to id)
+        return respuestaCambio
+    }
+
+    override suspend fun cancelar(id: Int): ResultadoCambioEstado {
+        cambiosPedidos.add("cancelar" to id)
+        return respuestaCambio
     }
 }
 

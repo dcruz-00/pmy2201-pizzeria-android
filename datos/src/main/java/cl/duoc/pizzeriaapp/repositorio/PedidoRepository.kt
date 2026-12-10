@@ -14,11 +14,24 @@ sealed interface ResultadoPedido {
     data class Rechazado(val motivo: String) : ResultadoPedido
 }
 
+// Resultado de avanzar o cancelar un pedido. Actualizado trae el pedido con su estado nuevo
+// y el mensaje para el cliente; Rechazado, el motivo por el que el estado no cambió.
+sealed interface ResultadoCambioEstado {
+    data class Actualizado(val pedido: PedidoRegistrado, val mensaje: String) : ResultadoCambioEstado
+    data class Rechazado(val motivo: String) : ResultadoCambioEstado
+}
+
 // Contrato de acceso a los pedidos del día.
 interface PedidoRepository {
     // Pedidos en orden de registro, como copias inmutables.
     val pedidos: Flow<List<PedidoRegistrado>>
 
-    // Registra un pedido de un producto con la fecha de hoy.
-    suspend fun registrar(cliente: Cliente, producto: Producto, cantidad: Int): ResultadoPedido
+    // Registra un pedido de un producto con la fecha de hoy. Las notas son opcionales.
+    suspend fun registrar(cliente: Cliente, producto: Producto, cantidad: Int, notas: String? = null): ResultadoPedido
+
+    // Pasa el pedido al estado siguiente (Listo, En camino con un repartidor, Entregado).
+    suspend fun avanzarEstado(id: Int): ResultadoCambioEstado
+
+    // Cancela el pedido si todavía no sale a reparto.
+    suspend fun cancelar(id: Int): ResultadoCambioEstado
 }

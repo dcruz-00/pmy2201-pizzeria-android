@@ -1,14 +1,17 @@
 package cl.duoc.pizzeriaapp.repositorio.local
 
+import cl.duoc.pizzeriaapp.datos.Despacho
 import cl.duoc.pizzeriaapp.datos.RegistroClientes
 import cl.duoc.pizzeriaapp.datos.RegistroPedidos
 import cl.duoc.pizzeriaapp.datos.ResumenPizzeria
 import cl.duoc.pizzeriaapp.datos.cargarDemostracion
 import cl.duoc.pizzeriaapp.datos.crearCatalogoInicial
 import cl.duoc.pizzeriaapp.datos.crearInventarioInicial
+import cl.duoc.pizzeriaapp.datos.crearRepartidoresIniciales
 import cl.duoc.pizzeriaapp.modelo.Cliente
 import cl.duoc.pizzeriaapp.modelo.PedidoRegistrado
 import cl.duoc.pizzeriaapp.modelo.Producto
+import cl.duoc.pizzeriaapp.modelo.RepartidorRegistrado
 import cl.duoc.pizzeriaapp.modelo.instantanea
 import cl.duoc.pizzeriaapp.repositorio.EstadoInventario
 import kotlinx.coroutines.CoroutineDispatcher
@@ -36,7 +39,8 @@ internal data class Instantanea(
     val productos: List<Producto>,
     val pedidos: List<PedidoRegistrado>,
     val inventario: EstadoInventario,
-    val resumen: ResumenPizzeria
+    val resumen: ResumenPizzeria,
+    val repartidores: List<RepartidorRegistrado>
 )
 
 // Fuente de datos en memoria compartida por los repositorios. Registrar un pedido toca
@@ -54,6 +58,7 @@ internal class FuenteDatosLocal(
     val inventario = crearInventarioInicial()
     val clientes = RegistroClientes()
     val pedidos = RegistroPedidos(inventario)
+    val despacho = Despacho(crearRepartidoresIniciales())
 
     private val estado = MutableStateFlow<Instantanea?>(null) // null = todavía no se cargan los datos
     private val carga = Mutex()
@@ -94,6 +99,11 @@ internal class FuenteDatosLocal(
         productos = catalogo.todos(),
         pedidos = pedidos.todos().map { it.instantanea() },
         inventario = EstadoInventario(inventario.stockActual(), inventario.historial),
-        resumen = ResumenPizzeria.desde(clientes, pedidos)
+        resumen = ResumenPizzeria.desde(clientes, pedidos),
+        repartidores = despacho.repartidores.sortedBy { it.distanciaKm }.map { repartidor ->
+            // === : el pedido que lleva ESTE repartidor (misma instancia).
+            val enCurso = pedidos.todos().find { it.repartidor === repartidor && !it.estado.esFinal }
+            repartidor.instantanea(enCurso?.id)
+        }
     )
 }

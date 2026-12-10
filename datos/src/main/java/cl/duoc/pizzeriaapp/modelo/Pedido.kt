@@ -25,7 +25,14 @@ enum class EstadoPedido(val etiqueta: String) {
     EN_PREPARACION("En preparación"),
     LISTO("Listo"),
     EN_CAMINO("En camino"),
-    ENTREGADO("Entregado")
+    ENTREGADO("Entregado"),
+    CANCELADO("Cancelado");
+
+    // Un pedido entregado o cancelado ya no cambia de estado.
+    val esFinal: Boolean get() = this == ENTREGADO || this == CANCELADO
+
+    // Solo se cancela antes de salir a reparto.
+    val sePuedeCancelar: Boolean get() = this == EN_PREPARACION || this == LISTO
 }
 
 // Una línea del pedido: un producto y cuántas unidades se piden de él.
@@ -145,13 +152,15 @@ class Pedido(
 
     // Solo permite avanzar al estado siguiente:
     // En preparación -> Listo -> En camino -> Entregado.
+    // También permite cancelar mientras el pedido no haya salido a reparto.
     // Devuelve false si el cambio no está permitido.
     fun cambiarEstado(nuevo: EstadoPedido): Boolean {
-        val permitido = when (estado) {
-            EstadoPedido.EN_PREPARACION -> nuevo == EstadoPedido.LISTO
-            EstadoPedido.LISTO -> nuevo == EstadoPedido.EN_CAMINO
-            EstadoPedido.EN_CAMINO -> nuevo == EstadoPedido.ENTREGADO
-            EstadoPedido.ENTREGADO -> false
+        val permitido = when {
+            nuevo == EstadoPedido.CANCELADO -> estado.sePuedeCancelar
+            estado == EstadoPedido.EN_PREPARACION -> nuevo == EstadoPedido.LISTO
+            estado == EstadoPedido.LISTO -> nuevo == EstadoPedido.EN_CAMINO
+            estado == EstadoPedido.EN_CAMINO -> nuevo == EstadoPedido.ENTREGADO
+            else -> false // ENTREGADO y CANCELADO son estados finales
         }
         if (permitido) estado = nuevo
         return permitido
