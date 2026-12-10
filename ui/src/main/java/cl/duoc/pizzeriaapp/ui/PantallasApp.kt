@@ -5,6 +5,8 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -75,15 +77,22 @@ fun AppClientes(viewModel: ClientesViewModel, onVolver: () -> Unit) {
 }
 
 // onCompartir: la Activity envía el texto a otra app con un intent implícito (ACTION_SEND).
+// onExportar: la Activity lee los pedidos desde el Content Provider y los comparte como CSV.
 @Composable
-fun AppPedidos(viewModel: PedidosViewModel, onVolver: () -> Unit, onCompartir: (String) -> Unit) {
+fun AppPedidos(
+    viewModel: PedidosViewModel,
+    onVolver: () -> Unit,
+    onCompartir: (String) -> Unit,
+    onExportar: () -> Unit
+) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     MarcoPantalla(
         titulo = Destino.PEDIDOS.titulo,
         cargando = estado == null,
         onVolver = onVolver,
         operacion = estado?.operacion,
-        onAvisoMostrado = viewModel::avisoMostrado
+        onAvisoMostrado = viewModel::avisoMostrado,
+        acciones = { TextButton(onClick = onExportar, enabled = estado != null) { Text("Exportar") } }
     ) {
         estado?.let {
             PantallaPedidos(

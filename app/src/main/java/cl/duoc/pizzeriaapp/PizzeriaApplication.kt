@@ -1,6 +1,7 @@
 package cl.duoc.pizzeriaapp
 
 import android.app.Application
+import cl.duoc.pizzeriaapp.receptores.ConexionWifiReceiver
 import cl.duoc.pizzeriaapp.repositorio.ContenedorDatos
 import cl.duoc.pizzeriaapp.servicios.Notificaciones
 
@@ -15,5 +16,7 @@ class PizzeriaApplication : Application() {
         super.onCreate()
         // Los canales deben existir antes de la primera notificación (semana 8).
         Notificaciones.crearCanales(this)
+        // Aviso de Wi-Fi: activo mientras el proceso de la app viva (semana 8).
+        ConexionWifiReceiver.registrar(this)
     }
 }

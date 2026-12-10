@@ -7,6 +7,17 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Mostrar notificaciones (Android 13+). Además se pide al usuario en tiempo de ejecución. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Saber si la red activa es Wi-Fi (Broadcast Receiver de conectividad). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Permiso propio para leer el Content Provider de pedidos. protectionLevel="signature":
+         solo lo obtienen apps firmadas con la misma llave que esta (por ejemplo, una app de
+         gestión de la misma empresa). Los pedidos tienen nombres y correos de clientes. -->
+    <permission
+        android:name="cl.duoc.pizzeriaapp.permission.LEER_PEDIDOS"
+        android:description="@string/permiso_leer_pedidos_descripcion"
+        android:label="@string/permiso_leer_pedidos"
+        android:protectionLevel="signature" />
 
     <application
         android:name=".PizzeriaApplication"
@@ -35,11 +46,25 @@
         <!-- Pantallas secundarias (semana 8). Solo se abren desde la app con intents explícitos,
              por eso exported="false". parentActivityName indica que su pantalla "padre" es la
              principal. -->
+        <!-- Pedidos también se abre desde un enlace de confirmación: pizzeriaapp://pedido/1001.
+             Por eso es exported="true"; la Activity valida el enlace antes de usarlo. -->
         <activity
             android:name=".actividades.PedidosActivity"
-            android:exported="false"
+            android:exported="true"
             android:parentActivityName=".actividades.MainActivity"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <!-- BROWSABLE: el enlace también se puede abrir desde el navegador o un correo. -->
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="pedido"
+                    android:scheme="pizzeriaapp" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".actividades.ClientesActivity"
             android:exported="false"
@@ -59,6 +84,16 @@
             android:name=".servicios.SeguimientoPedidoService"
             android:exported="false"
             android:foregroundServiceType="shortService" />
+
+        <!-- Pedidos para otras apps (solo lectura). exported="true" para que otras apps lo vean,
+             pero cada consulta exige el permiso LEER_PEDIDOS. writePermission también lo exige:
+             sin permiso ni siquiera se llega al rechazo de solo lectura. -->
+        <provider
+            android:name=".proveedor.PedidosProvider"
+            android:authorities="cl.duoc.pizzeriaapp.pedidos"
+            android:exported="true"
+            android:readPermission="cl.duoc.pizzeriaapp.permission.LEER_PEDIDOS"
+            android:writePermission="cl.duoc.pizzeriaapp.permission.LEER_PEDIDOS" />
     </application>
 
 </manifest>

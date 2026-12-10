@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -55,6 +56,7 @@ fun MarcoPantalla(
     onVolver: (() -> Unit)? = null, // null = pantalla principal, sin flecha
     operacion: EstadoOperacion? = null,
     onAvisoMostrado: () -> Unit = {},
+    acciones: @Composable RowScope.() -> Unit = {}, // botones a la derecha de la barra superior
     contenido: @Composable () -> Unit
 ) {
     val snackbar = remember { SnackbarHostState() }
@@ -75,6 +77,7 @@ fun MarcoPantalla(
                         }
                     }
                 },
+                actions = acciones,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 )

@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -71,7 +72,8 @@ data class EstadoPedidos(
     val pedidos: List<FilaPedido>,        // los más recientes primero
     val formulario: FormularioPedido,     // con el cliente ya resuelto
     val errores: ErroresPedido,
-    val operacion: EstadoOperacion
+    val operacion: EstadoOperacion,
+    val destacado: Int? = null            // pedido abierto desde un enlace de confirmación
 ) {
     // El botón de confirmar solo se habilita con el formulario completo y sin errores.
     val puedeRegistrar: Boolean
@@ -124,6 +126,12 @@ fun filaPedido(pedido: PedidoRegistrado): FilaPedido {
     )
 }
 
+// Estado propio de la pantalla (no viene de los repositorios).
+private data class EstadoLocal(
+    val formulario: FormularioPedido = FormularioPedido(),
+    val destacado: Int? = null
+)
+
 // ViewModel de PedidosActivity: formulario de pedido con validación en tiempo real y lista de
 // pedidos con sus acciones (avanzar estado y cancelar).
 // Semana 8: el formulario venía de RegistroViewModel; se separó junto con la lista.
@@ -134,7 +142,7 @@ class PedidosViewModel(
 ) : ViewModel() {
 
     private val operaciones = ControlOperaciones(viewModelScope)
-    private val formulario = MutableStateFlow(FormularioPedido())
+    private val local = MutableStateFlow(EstadoLocal())
 
     // Evento de una sola vez (semana 8): N° de cada pedido que sale a reparto. PedidosActivity
     // lo recibe e inicia el servicio de seguimiento. Es un Channel y no parte del estado porque
@@ -146,8 +154,9 @@ class PedidosViewModel(
     // null mientras se cargan los datos iniciales.
     val estado: StateFlow<EstadoPedidos?> =
         combine(
-            clientes.clientes, pedidos.pedidos, productos.productos, formulario, operaciones.estado
-        ) { listaClientes, listaPedidos, listaProductos, datos, operacion ->
+            clientes.clientes, pedidos.pedidos, productos.productos, local, operaciones.estado
+        ) { listaClientes, listaPedidos, listaProductos, pantalla, operacion ->
+            val datos = pantalla.formulario
             EstadoPedidos(
                 clientes = listaClientes.asReversed(),
                 productos = listaProductos.map { OpcionProducto(it, "${it.nombreVisible()} · ${formatearCLP(it.precio)}") },
@@ -159,7 +168,8 @@ class PedidosViewModel(
                     cantidad = errorCantidad(datos.cantidad, CANTIDAD_MAXIMA_PEDIDO),
                     notas = errorNotas(datos.notas, LARGO_MAXIMO_NOTAS)
                 ),
-                operacion = operacion
+                operacion = operacion,
+                destacado = pantalla.destacado
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = null)
 
@@ -216,6 +226,20 @@ class PedidosViewModel(
         operaciones.ejecutar("Cancelando pedido N° $id...") { avisoDe(pedidos.cancelar(id)) }
     }
 
+    // Se abrió la pantalla desde un enlace de confirmación (pizzeriaapp://pedido/1001):
+    // se destaca el pedido en la lista y se avisa su estado actual.
+    fun confirmarDesdeEnlace(id: Int) {
+        operaciones.ejecutar("Buscando pedido N° $id...") {
+            val pedido = pedidos.pedidos.first().find { it.id == id }
+            if (pedido == null) {
+                Aviso("El enlace es del pedido N° $id, que no existe.", esError = true)
+            } else {
+                local.update { it.copy(destacado = id) }
+                Aviso("Pedido N° $id de ${pedido.cliente.nombre}: ${descripcionEstado(pedido)}.", esError = false)
+            }
+        }
+    }
+
     fun avisoMostrado() = operaciones.avisoMostrado()
 
     // ===================== Apoyo =====================
@@ -225,7 +249,8 @@ class PedidosViewModel(
         is ResultadoCambioEstado.Rechazado -> Aviso(resultado.motivo, esError = true)
     }
 
-    private fun editar(cambio: (FormularioPedido) -> FormularioPedido) = formulario.update(cambio)
+    private fun editar(cambio: (FormularioPedido) -> FormularioPedido) =
+        local.update { it.copy(formulario = cambio(it.formulario)) }
 
     companion object {
         fun fabrica(datos: ContenedorDatos) = viewModelFactory {

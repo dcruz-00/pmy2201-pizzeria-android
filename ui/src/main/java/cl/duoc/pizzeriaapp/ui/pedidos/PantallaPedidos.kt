@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,6 +66,7 @@ fun PantallaPedidos(estado: EstadoPedidos, acciones: AccionesPedido, modifier: M
         items(estado.pedidos, key = { "pedido-${it.id}" }) { pedido ->
             TarjetaPedido(
                 pedido,
+                destacado = pedido.id == estado.destacado,
                 habilitado = estado.puedeCambiarPedidos,
                 onAvanzar = { acciones.onAvanzar(pedido.id) },
                 onCancelar = { pedidoACancelar = pedido.id },
@@ -119,7 +121,7 @@ private fun FormularioPedido(estado: EstadoPedidos, acciones: AccionesPedido) {
             teclado = KeyboardType.Number,
             onCambio = acciones.onCantidad,
             error = estado.errores.cantidad,
-            ayuda = "Entre 1 y $CANTIDAD_MAXIMA_PEDIDO unidades."
+            ayuda = "Máximo $CANTIDAD_MAXIMA_PEDIDO unidades por pedido." // distinto del error de rango
         )
         CampoTexto(
             etiqueta = "Notas (opcional)",
@@ -141,12 +143,19 @@ private fun FormularioPedido(estado: EstadoPedidos, acciones: AccionesPedido) {
 @Composable
 private fun TarjetaPedido(
     pedido: FilaPedido,
+    destacado: Boolean,
     habilitado: Boolean,
     onAvanzar: () -> Unit,
     onCancelar: () -> Unit,
     onCompartir: () -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    // El pedido abierto desde un enlace de confirmación se resalta con el color secundario.
+    val colores = if (destacado) {
+        CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    } else {
+        CardDefaults.cardColors()
+    }
+    Card(modifier = Modifier.fillMaxWidth(), colors = colores) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -199,7 +208,7 @@ private fun TarjetaPedidoPreview() {
                 detalle = "1 x Napolitana · $11.890", accionAvanzar = "Enviar a reparto",
                 puedeCancelar = true, textoCompartir = ""
             ),
-            habilitado = true, onAvanzar = {}, onCancelar = {}, onCompartir = {}
+            destacado = false, habilitado = true, onAvanzar = {}, onCancelar = {}, onCompartir = {}
         )
     }
 }

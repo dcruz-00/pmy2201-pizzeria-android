@@ -197,6 +197,21 @@ class PedidosViewModelTest {
     }
 
     @Test
+    fun enlace_de_confirmacion_destaca_el_pedido_y_avisa_su_estado() = runTest {
+        observar()
+        pedidos.pedidos.value = listOf(pedido(1002, EstadoPedido.EN_CAMINO, repartidor = "Pedro"))
+
+        viewModel.confirmarDesdeEnlace(1002)
+        assertEquals(1002, estado.destacado)
+        assertEquals("Pedido N° 1002 de Ana Pérez: En camino con Pedro.", estado.operacion.aviso?.texto)
+        viewModel.avisoMostrado()
+
+        viewModel.confirmarDesdeEnlace(9999)
+        assertTrue(estado.operacion.aviso!!.esError)
+        assertEquals(1002, estado.destacado) // no cambia con un enlace inválido
+    }
+
+    @Test
     fun texto_para_compartir_incluye_detalle_total_estado_y_notas() {
         val texto = textoCompartir(pedido(1002, EstadoPedido.EN_CAMINO, repartidor = "Pedro", notas = "sin cebolla"))
         assertEquals(

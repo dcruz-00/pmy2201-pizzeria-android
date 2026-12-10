@@ -1,12 +1,15 @@
 package cl.duoc.pizzeriaapp.ui.comun
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
@@ -15,23 +18,36 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
 // Componentes visuales reutilizados por las pantallas. Solo presentación.
 
+// Ancho máximo del contenido (semana 8). En un teléfono vertical no influye (la pantalla es más
+// angosta); en horizontal o en una tableta evita líneas y tarjetas demasiado anchas, que cuestan
+// leer, y deja el contenido centrado, como recomienda Material Design para pantallas grandes.
+val ANCHO_MAXIMO_CONTENIDO = 720.dp
+
+// Etiqueta de la lista principal de cada pantalla, para encontrarla en las pruebas de UI.
+const val ETIQUETA_LISTA = "lista_pantalla"
+
 // Estructura común de las pantallas. LazyColumn solo dibuja los elementos visibles.
 // Las claves (key) deben ser únicas dentro de cada LazyColumn.
 @Composable
 internal fun ListaPantalla(modifier: Modifier = Modifier, contenido: LazyListScope.() -> Unit) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        content = contenido
-    )
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            modifier = Modifier.widthIn(max = ANCHO_MAXIMO_CONTENIDO).fillMaxWidth().fillMaxHeight()
+                .testTag(ETIQUETA_LISTA),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = contenido
+        )
+    }
 }
 
 // Tarjeta con título: estructura común de formularios e inventario.

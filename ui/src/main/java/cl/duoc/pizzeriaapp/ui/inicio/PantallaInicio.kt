@@ -2,7 +2,9 @@ package cl.duoc.pizzeriaapp.ui.inicio
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,9 +48,7 @@ fun PantallaInicio(
     ListaPantalla(modifier) {
         item { Encabezado() }
         item { TarjetaResumen(estado.resumen) }
-        for (destino in Destino.entries) {
-            item(key = "destino-$destino") { BotonDestino(destino, onClick = { onIrA(destino) }) }
-        }
+        item { BotonesDestino(onIrA) }
         item {
             OutlinedButton(
                 onClick = onGenerarResumen,
@@ -107,9 +107,32 @@ private fun TarjetaResumen(resumen: String) {
     }
 }
 
+// Ancho desde el que los botones van de a dos por fila (teléfono en horizontal o tableta).
+private val ANCHO_DOS_COLUMNAS = 480.dp
+
+// Botones de navegación. BoxWithConstraints entrega el ancho disponible: en una pantalla
+// angosta va un botón por fila; en una ancha, dos, para no tener botones larguísimos.
 @Composable
-private fun BotonDestino(destino: Destino, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+private fun BotonesDestino(onIrA: (Destino) -> Unit) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val columnas = if (maxWidth >= ANCHO_DOS_COLUMNAS) 2 else 1
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (fila in Destino.entries.chunked(columnas)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (destino in fila) {
+                        BotonDestino(destino, onClick = { onIrA(destino) }, modifier = Modifier.weight(1f))
+                    }
+                    // Fila incompleta (número impar de destinos): el espacio mantiene el ancho.
+                    if (fila.size < columnas) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BotonDestino(destino: Destino, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Button(onClick = onClick, modifier = modifier) {
         Icon(destino.icono, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         Text(destino.titulo)

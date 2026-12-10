@@ -16,18 +16,21 @@ import androidx.core.content.ContextCompat
 import cl.duoc.pizzeriaapp.R
 import cl.duoc.pizzeriaapp.actividades.PedidosActivity
 
-// Notificaciones de la app (semana 8). Hay dos canales para que el usuario controle cada tipo
-// por separado en los ajustes del teléfono:
+// Notificaciones de la app (semana 8). Hay un canal por tipo para que el usuario controle cada
+// uno por separado en los ajustes del teléfono:
 // - Estado de los pedidos: avisos al cliente (en camino, entregado). Suenan.
 // - Seguimiento de repartos: notificación fija del servicio en primer plano. Silenciosa.
+// - Sincronización: aviso del Broadcast Receiver al conectarse a Wi-Fi. Silenciosa.
 object Notificaciones {
 
     private const val CANAL_PEDIDOS = "estado_pedidos"
     private const val CANAL_SEGUIMIENTO = "seguimiento_repartos"
+    private const val CANAL_SINCRONIZACION = "sincronizacion"
 
     // ID de la notificación del servicio. Las de pedidos usan el N° del pedido (1001...),
     // así "en camino" y "entregado" del mismo pedido ocupan la misma notificación.
     const val ID_SERVICIO = 1
+    private const val ID_SINCRONIZACION = 2
 
     // Los canales existen desde Android 8 (API 26). Crearlos de nuevo no cambia nada, por eso
     // se llama sin problema cada vez que parte la app (PizzeriaApplication.onCreate).
@@ -39,7 +42,9 @@ object Notificaciones {
                 NotificationChannel(CANAL_PEDIDOS, "Estado de los pedidos", NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { description = "Avisos cuando un pedido va en camino o llega." },
                 NotificationChannel(CANAL_SEGUIMIENTO, "Seguimiento de repartos", NotificationManager.IMPORTANCE_LOW)
-                    .apply { description = "Notificación fija mientras hay pedidos en camino." }
+                    .apply { description = "Notificación fija mientras hay pedidos en camino." },
+                NotificationChannel(CANAL_SINCRONIZACION, "Sincronización", NotificationManager.IMPORTANCE_LOW)
+                    .apply { description = "Aviso al sincronizar los pedidos cuando hay Wi-Fi." }
             )
         )
     }
@@ -77,6 +82,28 @@ object Notificaciones {
             NotificationManagerCompat.from(context).notify(aviso.pedidoId, notificacion)
         } catch (e: SecurityException) {
             // El usuario quitó el permiso justo entre la revisión y el aviso: no se muestra.
+        }
+    }
+
+    // Aviso del Broadcast Receiver de Wi-Fi. Siempre usa el mismo ID: la nueva reemplaza a la anterior.
+    fun avisarSincronizacion(context: Context, pedidosActivos: Int) {
+        if (!permitidas(context)) return
+        val texto = when (pedidosActivos) {
+            0 -> "Datos actualizados. No hay pedidos activos."
+            1 -> "Datos actualizados: 1 pedido activo."
+            else -> "Datos actualizados: $pedidosActivos pedidos activos."
+        }
+        val notificacion = NotificationCompat.Builder(context, CANAL_SINCRONIZACION)
+            .setSmallIcon(R.drawable.ic_notificacion)
+            .setContentTitle("Wi-Fi conectado: pedidos sincronizados")
+            .setContentText(texto)
+            .setAutoCancel(true)
+            .setContentIntent(abrirPedidos(context))
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(ID_SINCRONIZACION, notificacion)
+        } catch (e: SecurityException) {
+            // Permiso retirado entre la revisión y el aviso: no se muestra.
         }
     }
 
