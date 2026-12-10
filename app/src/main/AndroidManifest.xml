@@ -12,8 +12,9 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.PizzeriaApp">
+        <!-- Pantalla principal: única Activity exportada, la abre el lanzador del teléfono. -->
         <activity
-            android:name=".MainActivity"
+            android:name=".actividades.MainActivity"
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.PizzeriaApp"
@@ -24,6 +25,28 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Pantallas secundarias (semana 8). Solo se abren desde la app con intents explícitos,
+             por eso exported="false". parentActivityName indica que su pantalla "padre" es la
+             principal. -->
+        <activity
+            android:name=".actividades.PedidosActivity"
+            android:exported="false"
+            android:parentActivityName=".actividades.MainActivity"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".actividades.ClientesActivity"
+            android:exported="false"
+            android:parentActivityName=".actividades.MainActivity"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".actividades.RepartidoresActivity"
+            android:exported="false"
+            android:parentActivityName=".actividades.MainActivity" />
+        <activity
+            android:name=".actividades.ProductosActivity"
+            android:exported="false"
+            android:parentActivityName=".actividades.MainActivity" />
     </application>
 
 </manifest>

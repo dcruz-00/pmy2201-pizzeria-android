@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo de la pizzería (diseño propio, semana 8): pizza vista desde arriba con borde de masa,
+     queso, pepperoni y los cortes de las porciones. Es un vector: se ve nítido en cualquier
+     tamaño y densidad de pantalla. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <!-- Masa -->
+    <path
+        android:fillColor="#D9893B"
+        android:pathData="M4,60 A56,56 0 1,1 116,60 A56,56 0 1,1 4,60 Z" />
+    <!-- Queso -->
+    <path
+        android:fillColor="#F7C948"
+        android:pathData="M13,60 A47,47 0 1,1 107,60 A47,47 0 1,1 13,60 Z" />
+    <!-- Pepperoni -->
+    <path
+        android:fillColor="#B83227"
+        android:pathData="M82.0,60.0 A7,7 0 1,1 96.0,60.0 A7,7 0 1,1 82.0,60.0 Z M67.5,85.1 A7,7 0 1,1 81.5,85.1 A7,7 0 1,1 67.5,85.1 Z M38.5,85.1 A7,7 0 1,1 52.5,85.1 A7,7 0 1,1 38.5,85.1 Z M24.0,60.0 A7,7 0 1,1 38.0,60.0 A7,7 0 1,1 24.0,60.0 Z M38.5,34.9 A7,7 0 1,1 52.5,34.9 A7,7 0 1,1 38.5,34.9 Z M67.5,34.9 A7,7 0 1,1 81.5,34.9 A7,7 0 1,1 67.5,34.9 Z" />
+    <!-- Cortes de las porciones -->
+    <path
+        android:pathData="M60,13 L60,107 M19.3,36.5 L100.7,83.5 M19.3,83.5 L100.7,36.5"
+        android:strokeColor="#D9893B"
+        android:strokeWidth="2"
+        android:strokeLineCap="round" />
+</vector>

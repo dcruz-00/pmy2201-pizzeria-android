@@ -10,6 +10,6 @@ interface ResumenRepository {
     // Se actualiza solo cuando cambian los clientes o los pedidos.
     val resumen: Flow<ResumenPizzeria>
 
-    // Vuelve a consultar la fuente de datos (opción "Generar resumen" del menú).
+    // Vuelve a consultar la fuente de datos (botón "Generar resumen" de la pantalla principal).
     suspend fun actualizar(): ResumenPizzeria
 }

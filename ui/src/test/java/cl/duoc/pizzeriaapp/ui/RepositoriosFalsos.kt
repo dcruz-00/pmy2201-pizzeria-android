@@ -5,10 +5,12 @@ import cl.duoc.pizzeriaapp.datos.ResumenPizzeria
 import cl.duoc.pizzeriaapp.modelo.Cliente
 import cl.duoc.pizzeriaapp.modelo.PedidoRegistrado
 import cl.duoc.pizzeriaapp.modelo.Producto
+import cl.duoc.pizzeriaapp.modelo.RepartidorRegistrado
 import cl.duoc.pizzeriaapp.repositorio.ClienteRepository
 import cl.duoc.pizzeriaapp.repositorio.EstadoInventario
 import cl.duoc.pizzeriaapp.repositorio.PedidoRepository
 import cl.duoc.pizzeriaapp.repositorio.ProductoRepository
+import cl.duoc.pizzeriaapp.repositorio.RepartidorRepository
 import cl.duoc.pizzeriaapp.repositorio.ResultadoCambioEstado
 import cl.duoc.pizzeriaapp.repositorio.ResultadoPedido
 import cl.duoc.pizzeriaapp.repositorio.ResumenRepository
@@ -74,4 +76,8 @@ class ResumenRepositoryFalso(inicial: ResumenPizzeria) : ResumenRepository {
         antesDeResponder()
         return resumen.value
     }
+}
+
+class RepartidorRepositoryFalso(iniciales: List<RepartidorRegistrado> = emptyList()) : RepartidorRepository {
+    override val repartidores = MutableStateFlow(iniciales)
 }

@@ -1,36 +1,82 @@
 package cl.duoc.pizzeriaapp.ui.inicio
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import cl.duoc.pizzeriaapp.ui.Destino
 import cl.duoc.pizzeriaapp.ui.R
 import cl.duoc.pizzeriaapp.ui.comun.EstadoOperacion
 import cl.duoc.pizzeriaapp.ui.comun.ListaPantalla
 import cl.duoc.pizzeriaapp.ui.theme.PizzeriaAppTheme
 
-// Pantalla principal: bienvenida y resumen. Recibe el texto ya armado por MainViewModel.
+// Pantalla principal (semana 8): logo, bienvenida, resumen breve de la app y un botón por
+// cada pantalla. Recibe el texto ya armado por MainViewModel; al tocar un botón solo avisa
+// el destino, y la Activity abre la pantalla con un intent explícito.
 @Composable
-fun PantallaInicio(estado: EstadoInicio, modifier: Modifier = Modifier) {
+fun PantallaInicio(
+    estado: EstadoInicio,
+    onIrA: (Destino) -> Unit,
+    onGenerarResumen: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     ListaPantalla(modifier) {
-        item { Greeting() }
+        item { Encabezado() }
         item { TarjetaResumen(estado.resumen) }
-        item {
-            Text(
-                "Usa el menú ⋮ de la barra superior para gestionar clientes, productos y pedidos.",
-                style = MaterialTheme.typography.bodyMedium
-            )
+        for (destino in Destino.entries) {
+            item(key = "destino-$destino") { BotonDestino(destino, onClick = { onIrA(destino) }) }
         }
+        item {
+            OutlinedButton(
+                onClick = onGenerarResumen,
+                enabled = !estado.operacion.enCurso,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text("Generar resumen")
+            }
+        }
+    }
+}
+
+// Logo (Image, el equivalente de ImageView en Compose) y bienvenida, centrados.
+@Composable
+private fun Encabezado() {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Image(
+            painter = painterResource(R.drawable.logo_pizzeria),
+            contentDescription = "Logo de la pizzería",
+            modifier = Modifier.size(120.dp)
+        )
+        Greeting()
     }
 }
 
@@ -42,10 +88,12 @@ fun Greeting(modifier: Modifier = Modifier) {
         text = stringResource(R.string.mensaje_bienvenida),
         style = MaterialTheme.typography.headlineSmall,
         fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
         modifier = modifier
     )
 }
 
+// Resumen breve de la app (Text, el equivalente de TextView en Compose).
 @Composable
 private fun TarjetaResumen(resumen: String) {
     Card(
@@ -59,6 +107,15 @@ private fun TarjetaResumen(resumen: String) {
     }
 }
 
+@Composable
+private fun BotonDestino(destino: Destino, onClick: () -> Unit) {
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Icon(destino.icono, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(destino.titulo)
+    }
+}
+
 // Como la pantalla solo recibe datos, la vista previa no necesita ViewModel ni repositorios.
 @Preview(showBackground = true)
 @Composable
@@ -68,7 +125,9 @@ private fun PantallaInicioPreview() {
             EstadoInicio(
                 "Hay 2 clientes registrados y 2 pedidos realizados. Último cliente registrado: Luis Soto.",
                 EstadoOperacion()
-            )
+            ),
+            onIrA = {},
+            onGenerarResumen = {}
         )
     }
 }

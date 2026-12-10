@@ -20,7 +20,7 @@ data class EstadoInicio(
     val operacion: EstadoOperacion
 )
 
-// ViewModel de la pantalla de inicio: resumen y opción "Generar resumen".
+// ViewModel de la pantalla de inicio: resumen y botón "Generar resumen".
 // Solo conoce la interfaz ResumenRepository; no sabe de dónde vienen los datos.
 class MainViewModel(private val repositorio: ResumenRepository) : ViewModel() {
 
@@ -36,7 +36,7 @@ class MainViewModel(private val repositorio: ResumenRepository) : ViewModel() {
             EstadoInicio(mensajeResumen(resumen), operacion)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = null)
 
-    // Opción "Generar resumen" del menú: vuelve a consultar la fuente de datos.
+    // Botón "Generar resumen" de la pantalla principal: vuelve a consultar la fuente de datos.
     fun generarResumen() {
         operaciones.ejecutar("Generando resumen...") {
             val resumen = repositorio.actualizar()
