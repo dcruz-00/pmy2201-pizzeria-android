@@ -1,13 +1,17 @@
 package cl.duoc.pizzeriaapp.ui
 
-import cl.duoc.pizzeriaapp.repositorio.ContenedorDatos
 import cl.duoc.pizzeriaapp.ui.clientes.ClientesViewModel
 import cl.duoc.pizzeriaapp.ui.consulta.ConsultaViewModel
 import cl.duoc.pizzeriaapp.ui.inicio.MainViewModel
 import cl.duoc.pizzeriaapp.ui.pedidos.EstadoPedidos
 import cl.duoc.pizzeriaapp.ui.pedidos.PedidosViewModel
 import cl.duoc.pizzeriaapp.ui.repartidores.RepartidoresViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -16,12 +20,12 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import org.junit.After
 import org.junit.Test
-import java.time.LocalDate
 
 // Pruebas de integración de las tres capas: ViewModel -> repositorio real -> modelo.
-// Se arma la app igual que en PizzeriaApplication (un contenedor compartido), sin latencia
-// y con fecha fija, y se verifica que una acción en un ViewModel llegue a los demás.
+// Se arma la app igual que en PizzeriaApplication (un contenedor compartido), con Room en
+// memoria y fecha fija, y se verifica que una acción en un ViewModel llegue a los demás.
 // Semana 8: cada Activity tiene su ViewModel; aunque estén en pantallas distintas, comparten
 // los repositorios, así que lo que se hace en una se ve en las otras.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -34,12 +38,26 @@ class IntegracionViewModelsTest {
     // Si se creara al construir la clase, viewModelScope quedaría ligado al Main real (que no
     // existe en la JVM) y el estado nunca se publicaría.
 
-    private val datos = ContenedorDatos(latenciaMs = 0, hoy = { LocalDate.of(2026, 11, 15) })
-    private val inicio by lazy { MainViewModel(datos.resumen) }
-    private val clientes by lazy { ClientesViewModel(datos.clientes) }
-    private val pedidos by lazy { PedidosViewModel(datos.clientes, datos.pedidos, datos.productos) }
-    private val consulta by lazy { ConsultaViewModel(datos.productos) }
-    private val repartidores by lazy { RepartidoresViewModel(datos.repartidores) }
+    private val datos = nuevoContenedor()
+    private val creados = mutableListOf<ViewModel>()
+    private fun <T : ViewModel> creado(viewModel: T): T = viewModel.also { creados.add(it) }
+
+    private val inicio by lazy { creado(MainViewModel(datos.resumen)) }
+    private val clientes by lazy { creado(ClientesViewModel(datos.clientes)) }
+    private val pedidos by lazy { creado(PedidosViewModel(datos.clientes, datos.pedidos, datos.productos)) }
+    private val consulta by lazy { creado(ConsultaViewModel(datos.productos)) }
+    private val repartidores by lazy { creado(RepartidoresViewModel(datos.repartidores)) }
+
+    // EFT: con Room, los datos llegan desde hilos de la base de datos. Al terminar se cancelan
+    // los ViewModels (como hace Android al cerrar la pantalla) y se ESPERA a que terminen antes
+    // de cerrar la base y de que la regla quite Dispatchers.Main; si no, una corrutina que
+    // termina tarde intenta volver a un Main que ya no existe y falla la prueba siguiente.
+    @After
+    fun cerrar() = runBlocking {
+        creados.forEach { it.viewModelScope.cancel() }
+        creados.forEach { it.viewModelScope.coroutineContext.job.join() }
+        datos.cerrar()
+    }
 
     @Test
     fun la_carga_inicial_llega_a_todos_los_viewmodels() = runTest {

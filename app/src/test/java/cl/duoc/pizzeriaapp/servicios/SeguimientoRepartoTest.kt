@@ -1,21 +1,24 @@
 package cl.duoc.pizzeriaapp.servicios
 
 import cl.duoc.pizzeriaapp.modelo.EstadoPedido
-import cl.duoc.pizzeriaapp.repositorio.ContenedorDatos
+import cl.duoc.pizzeriaapp.nuevoContenedor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Test
-import java.time.LocalDate
 
 // Pruebas de integración del seguimiento de repartos con los repositorios reales.
 // Pedido 1003 (Luis Soto) se lleva a "En camino" antes de cada prueba que lo necesita.
 class SeguimientoRepartoTest {
 
-    private val datos = ContenedorDatos(latenciaMs = 0, hoy = { LocalDate.of(2026, 11, 15) })
+    private val datos = nuevoContenedor()
+
+    @After
+    fun cerrar() = datos.cerrar()
     private val avisos = mutableListOf<AvisoReparto>()
 
     private fun seguimiento(tiempoEntregaMs: Long) = SeguimientoReparto(datos.pedidos, tiempoEntregaMs) { avisos.add(it) }

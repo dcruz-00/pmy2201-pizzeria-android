@@ -27,6 +27,14 @@ android {
             }
         }
     }
+    testOptions {
+        // En la JVM las clases de Android son "cascarones" que lanzan excepción. Con esto
+        // devuelven valores por defecto (por ejemplo, el Context vacío de las pruebas de Room).
+        unitTests.isReturnDefaultValues = true
+        // SQLite para la JVM carga una biblioteca nativa; esto evita el aviso de Java 25.
+        unitTests.all { it.jvmArgs("--enable-native-access=ALL-UNNAMED") }
+    }
+
     compileOptions {
         // java.time (LocalDate) existe en Android solo desde la API 26.
         // El desugaring la incluye en la app para que funcione desde la API 24 (minSdk).
@@ -55,6 +63,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     testImplementation(libs.junit)
+    // Pruebas de integración con Room en la JVM (ver ContenedorDePrueba.kt).
+    testImplementation(libs.androidx.sqlite.bundled.jvm)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

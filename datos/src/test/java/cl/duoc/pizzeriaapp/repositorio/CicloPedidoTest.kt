@@ -7,15 +7,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Test
 import java.time.LocalDate
 
 // Pruebas de integración del ciclo de un pedido (semana 8): avanzar estado con asignación de
 // repartidor, cancelar y notas. Usan los repositorios reales sobre la misma fuente de datos.
 // Datos de demostración: pedido 1001 (Ana, combinado) y 1003 (Luis), ambos en preparación.
+// EFT: repositorios Room sobre una base de datos en memoria (ver ContenedorDePrueba.kt).
 class CicloPedidoTest {
 
-    private val datos = ContenedorDatos(latenciaMs = 0, hoy = { LocalDate.of(2026, 11, 15) })
+    private val datos = nuevoContenedor()
+
+    @After
+    fun cerrar() = datos.cerrar()
 
     private suspend fun avanzar(id: Int) = datos.pedidos.avanzarEstado(id)
     private suspend fun estadoDe(id: Int) = datos.pedidos.pedidos.first().first { it.id == id }.estado

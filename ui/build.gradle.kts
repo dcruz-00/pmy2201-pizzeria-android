@@ -14,6 +14,14 @@ android {
         minSdk = 24
     }
 
+    testOptions {
+        // En la JVM las clases de Android son "cascarones" que lanzan excepción. Con esto
+        // devuelven valores por defecto (por ejemplo, el Context vacío de las pruebas de Room).
+        unitTests.isReturnDefaultValues = true
+        // SQLite para la JVM carga una biblioteca nativa; esto evita el aviso de Java 25.
+        unitTests.all { it.jvmArgs("--enable-native-access=ALL-UNNAMED") }
+    }
+
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_11
@@ -53,6 +61,8 @@ dependencies {
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     testImplementation(libs.junit)
+    // Pruebas de integración con Room en la JVM (ver ContenedorDePrueba.kt).
+    testImplementation(libs.androidx.sqlite.bundled.jvm)
     // runTest y Dispatchers.setMain para probar los ViewModels en la JVM.
     testImplementation(libs.kotlinx.coroutines.test)
 }

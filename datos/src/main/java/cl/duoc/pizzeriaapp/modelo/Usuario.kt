@@ -15,11 +15,15 @@ open class Usuario(
 // El cliente siempre tiene correo (se valida con regex antes de crearlo).
 // Dos clientes son el mismo si coinciden nombre y correo
 // (sin distinguir mayúsculas ni espacios al inicio o al final).
+// EFT: id es la clave en la base de datos (0 = todavía no se guarda) y preferencias guarda las
+// preferencias de compra ("sin cebolla, paga con tarjeta"). Ninguno de los dos cuenta en equals.
 class Cliente(
     nombre: String,
     telefono: String,
     override val correo: String,
-    val direccion: String
+    val direccion: String,
+    val preferencias: String = "",
+    val id: Long = 0
 ) : Usuario(nombre, telefono, correo) {
 
     override fun describir(): String = "Cliente: ${super.describir()} | Dirección: $direccion"
@@ -51,7 +55,8 @@ class Repartidor(
     telefono: String,
     val vehiculo: String,
     val distanciaKm: Double,
-    disponible: Boolean = true
+    disponible: Boolean = true,
+    val id: Long = 0 // clave en la base de datos (EFT)
 ) : Usuario(nombre, telefono, null) {
 
     var disponible: Boolean = disponible

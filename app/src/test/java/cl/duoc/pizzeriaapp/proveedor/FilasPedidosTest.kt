@@ -1,15 +1,18 @@
 package cl.duoc.pizzeriaapp.proveedor
 
-import cl.duoc.pizzeriaapp.repositorio.ContenedorDatos
+import cl.duoc.pizzeriaapp.nuevoContenedor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.After
 import org.junit.Test
-import java.time.LocalDate
 
 class FilasPedidosTest {
 
-    private val datos = ContenedorDatos(latenciaMs = 0, hoy = { LocalDate.of(2026, 11, 15) })
+    private val datos = nuevoContenedor()
+
+    @After
+    fun cerrar() = datos.cerrar()
 
     @Test
     fun cada_pedido_se_convierte_en_una_fila_con_todas_las_columnas() = runBlocking {

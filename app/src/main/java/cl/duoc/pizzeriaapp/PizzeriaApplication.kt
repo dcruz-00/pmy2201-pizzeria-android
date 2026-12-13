@@ -7,10 +7,12 @@ import cl.duoc.pizzeriaapp.servicios.Notificaciones
 
 // Punto de composición de la app: crea UN contenedor de datos que vive mientras la app esté
 // abierta. Así todas las Activities y sus ViewModels comparten los mismos repositorios (y los
-// mismos datos), y cada Activity puede recrearse (al girar) sin perderlos.
+// mismos datos), y cada Activity puede recrearse (al girar) sin perderlos. Desde la EFT los
+// datos están en Room, así que además se conservan al cerrar la app.
 // Se registra en AndroidManifest.xml con android:name=".PizzeriaApplication".
 class PizzeriaApplication : Application() {
-    val datos: ContenedorDatos by lazy { ContenedorDatos() }
+    // EFT: el contenedor abre la base de datos Room (pizzeria.db) con el Context de la app.
+    val datos: ContenedorDatos by lazy { ContenedorDatos(this) }
 
     override fun onCreate() {
         super.onCreate()

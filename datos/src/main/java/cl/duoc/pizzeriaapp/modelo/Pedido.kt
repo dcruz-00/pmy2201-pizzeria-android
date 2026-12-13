@@ -166,6 +166,14 @@ class Pedido(
         return permitido
     }
 
+    // Reconstruye un pedido leído de la base de datos (EFT): fija el estado y el repartidor
+    // guardados sin pasar por las transiciones, que ya se validaron cuando ocurrieron.
+    // internal: solo la capa de datos de este módulo puede usarlo.
+    internal fun restaurar(estadoGuardado: EstadoPedido, repartidorAsignado: Repartidor?) {
+        estado = estadoGuardado
+        repartidor = repartidorAsignado
+    }
+
     fun estaCompletado(): Boolean = estado == EstadoPedido.ENTREGADO
 
     fun generarResumen(): String {

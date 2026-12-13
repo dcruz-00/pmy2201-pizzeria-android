@@ -1,27 +1,39 @@
 package cl.duoc.pizzeriaapp.repositorio
 
-import cl.duoc.pizzeriaapp.repositorio.local.ClienteRepositoryLocal
-import cl.duoc.pizzeriaapp.repositorio.local.FuenteDatosLocal
-import cl.duoc.pizzeriaapp.repositorio.local.LATENCIA_SIMULADA_MS
-import cl.duoc.pizzeriaapp.repositorio.local.PedidoRepositoryLocal
-import cl.duoc.pizzeriaapp.repositorio.local.ProductoRepositoryLocal
-import cl.duoc.pizzeriaapp.repositorio.local.RepartidorRepositoryLocal
-import cl.duoc.pizzeriaapp.repositorio.local.ResumenRepositoryLocal
+import android.content.Context
+import androidx.sqlite.SQLiteDriver
+import cl.duoc.pizzeriaapp.bd.BaseDatosPizzeria
+import cl.duoc.pizzeriaapp.datos.crearCatalogoInicial
+import cl.duoc.pizzeriaapp.repositorio.room.ClienteRepositoryRoom
+import cl.duoc.pizzeriaapp.repositorio.room.FuenteDatosRoom
+import cl.duoc.pizzeriaapp.repositorio.room.PedidoRepositoryRoom
+import cl.duoc.pizzeriaapp.repositorio.room.ProductoRepositoryRoom
+import cl.duoc.pizzeriaapp.repositorio.room.RepartidorRepositoryRoom
+import cl.duoc.pizzeriaapp.repositorio.room.ResumenRepositoryRoom
 import java.time.LocalDate
 
-// Contenedor de dependencias (inyección manual). Crea UNA fuente de datos y los repositorios
+// Contenedor de dependencias (inyección manual). Crea UNA base de datos y los repositorios
 // que la comparten, y los entrega como interfaces. La app crea un solo contenedor (en
-// PizzeriaApplication), así los tres ViewModels ven los mismos datos.
+// PizzeriaApplication), así todas las pantallas, el servicio y el proveedor ven los mismos datos.
 // Las implementaciones son internal: fuera de este módulo solo se pueden usar las interfaces.
+// EFT: los datos pasaron de la memoria a Room; las interfaces no cambiaron, así que los
+// ViewModels tampoco (principio abierto/cerrado).
 class ContenedorDatos(
-    latenciaMs: Long = LATENCIA_SIMULADA_MS, // las pruebas usan 0
-    hoy: () -> LocalDate = { LocalDate.now() } // las pruebas fijan la fecha
+    context: Context,
+    enMemoria: Boolean = false,                       // las pruebas usan una base en memoria
+    hoy: () -> LocalDate = { LocalDate.now() },       // las pruebas fijan la fecha
+    reloj: () -> Long = { System.currentTimeMillis() },
+    driver: SQLiteDriver? = null                      // las pruebas de la JVM pasan su driver
 ) {
-    private val fuente = FuenteDatosLocal(latenciaMs, hoy)
+    private val bd = BaseDatosPizzeria.crear(context.applicationContext ?: context, enMemoria, driver)
+    private val fuente = FuenteDatosRoom(bd, crearCatalogoInicial(), hoy, reloj)
 
-    val clientes: ClienteRepository = ClienteRepositoryLocal(fuente)
-    val productos: ProductoRepository = ProductoRepositoryLocal(fuente)
-    val pedidos: PedidoRepository = PedidoRepositoryLocal(fuente)
-    val resumen: ResumenRepository = ResumenRepositoryLocal(fuente)
-    val repartidores: RepartidorRepository = RepartidorRepositoryLocal(fuente)
+    val clientes: ClienteRepository = ClienteRepositoryRoom(fuente)
+    val productos: ProductoRepository = ProductoRepositoryRoom(fuente)
+    val pedidos: PedidoRepository = PedidoRepositoryRoom(fuente)
+    val resumen: ResumenRepository = ResumenRepositoryRoom(fuente)
+    val repartidores: RepartidorRepository = RepartidorRepositoryRoom(fuente)
+
+    // Cierra la base de datos (las pruebas lo llaman al terminar).
+    fun cerrar() = bd.close()
 }

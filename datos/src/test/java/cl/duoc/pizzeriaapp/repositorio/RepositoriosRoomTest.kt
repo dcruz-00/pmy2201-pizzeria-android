@@ -6,14 +6,19 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Test
 import java.time.LocalDate
 
 // Pruebas de integración de la capa de datos: repositorios reales sobre la misma fuente,
 // a través del contenedor (como los usará la app), sin latencia y con fecha fija.
-class RepositoriosLocalesTest {
+// EFT: repositorios Room sobre una base de datos en memoria (ver ContenedorDePrueba.kt).
+class RepositoriosRoomTest {
 
-    private val datos = ContenedorDatos(latenciaMs = 0, hoy = { LocalDate.of(2026, 11, 15) })
+    private val datos = nuevoContenedor()
+
+    @After
+    fun cerrar() = datos.cerrar()
 
     @Test
     fun la_primera_lectura_carga_los_datos_de_demostracion() = runBlocking {
@@ -89,7 +94,8 @@ class RepositoriosLocalesTest {
     @Test
     fun contenedores_distintos_no_comparten_datos() = runBlocking {
         datos.clientes.registrar("Marta Díaz", "934567890", "marta@mail.cl", "Irarrázaval 789")
-        val otro = ContenedorDatos(latenciaMs = 0, hoy = { LocalDate.of(2026, 11, 15) })
+        val otro = nuevoContenedor()
         assertEquals(2, otro.clientes.clientes.first().size)
+        otro.cerrar()
     }
 }

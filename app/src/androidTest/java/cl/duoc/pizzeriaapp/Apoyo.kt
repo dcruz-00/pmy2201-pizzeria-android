@@ -8,8 +8,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 
 // Apoyo común de las pruebas instrumentadas (corren en el emulador, dentro del proceso de la app).
 
-// Los datos de demostración tardan LATENCIA_SIMULADA_MS en cargarse: se espera a que aparezca
-// un texto antes de interactuar con la pantalla.
+// Los datos se leen de Room en segundo plano: se espera a que aparezca un texto antes de
+// interactuar con la pantalla.
 fun ComposeTestRule.esperarTexto(texto: String, subcadena: Boolean = false, tiempoMs: Long = 5_000) {
     waitUntil(tiempoMs) { onAllNodesWithText(texto, substring = subcadena).fetchSemanticsNodes().isNotEmpty() }
 }
