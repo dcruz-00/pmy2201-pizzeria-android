@@ -64,8 +64,10 @@ class PedidosActivityTest {
     @Test
     fun la_cantidad_se_valida_mientras_se_escribe() {
         abrir().use {
-            // Chip de Pepperoni: es el primer producto (siempre visible en la fila de chips) y el
-            // formulario va antes que la lista, por eso es el primer nodo con ese texto.
+            // Chips de Luis Soto (cliente) y de Pepperoni (primer producto): el formulario va antes
+            // que la lista, por eso son el primer nodo con cada texto. No hay selección por defecto.
+            compose.esperarTexto("Elige un cliente y un producto.")
+            compose.onAllNodesWithText("Luis Soto").onFirst().performClick()
             compose.onAllNodesWithText("Pepperoni", substring = true).onFirst().performClick()
             val confirmar = compose.onNodeWithText("Confirmar pedido")
 

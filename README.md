@@ -26,7 +26,7 @@ un enlace de confirmación. La arquitectura MVVM de la semana 7 se mantiene.
 | **Intents explícitos** | `Intent(this, PedidosActivity::class.java)` desde la principal; también hacia el servicio | `actividades/MainActivity.kt`, `SeguimientoPedidoService.iniciar` |
 | **Intent implícito** | `ACTION_SEND` + `createChooser` para compartir un pedido o el CSV de todos | `actividades/PedidosActivity.kt` |
 | **Intent filter** | `pizzeriaapp://pedido/1001` abre Pedidos, destaca el pedido y avisa su estado | `AndroidManifest.xml`, `PedidosActivity.atenderEnlace` |
-| **Pruebas** | 75 unitarias y de integración (JVM) + 13 instrumentadas (emulador) | ver [Pruebas](#pruebas) |
+| **Pruebas** | 77 unitarias y de integración (JVM) + 13 instrumentadas (emulador) | ver [Pruebas](#pruebas) |
 
 ## Arquitectura
 
@@ -128,7 +128,8 @@ Columnas: `_id`, `cliente`, `correo`, `productos`, `total`, `estado`, `repartido
 
 - `MarcoPantalla` (común a todas las Activities): `TopAppBar` con título, flecha para volver y
   acciones; barra de progreso de la operación en curso; avisos en `Snackbar`; fade de la carga.
-- **Formulario de pedido**: chips de cliente y producto, `OutlinedTextField` de cantidad y notas.
+- **Formulario de pedido**: chips de cliente y producto (sin selección por defecto; bajo el botón
+  se indica qué falta elegir), `OutlinedTextField` de cantidad y notas.
   Los errores se recalculan con cada letra (`errorCantidad`, `errorNotas` de `:utilidades`): el
   campo se pone rojo con el error debajo; sin error, muestra la ayuda o el contador `12/100`. El
   botón "Confirmar pedido" solo se habilita sin errores.
@@ -152,9 +153,18 @@ Columnas: `_id`, `cliente`, `correo`, `productos`, `total`, `estado`, `repartido
 | **KISS** | Inyección manual con un contenedor (sin Hilt, que agrega plugins y anotaciones sin aportar en una app de este tamaño). Datos en memoria. Pantallas sin lógica. `ControlOperaciones` por composición, sin clases base |
 | **DRY** | `ControlOperaciones` (progreso + aviso), `nombreVisible()` (★) y los componentes de `ui/comun`, compartidos entre pantallas y ViewModels |
 
+## Cambios por la retroalimentación de la Semana 7
+
+| Observación | Cambio |
+|---|---|
+| `ControlOperaciones.ejecutar` tenía `try/finally` sin `catch`: una excepción no controlada cerraba la app | Ahora captura la excepción y la muestra como aviso de error ("Ocurrió un error inesperado... Intenta de nuevo."), sin dejar el progreso pegado. La cancelación de corrutinas (`CancellationException`) se deja pasar porque no es un error. El mismo criterio se aplicó a las corrutinas nuevas de la S8: el servicio de seguimiento y el receptor de Wi-Fi registran el error en el log sin cerrar la app, y Exportar avisa con un mensaje. Pruebas: `ControlOperacionesTest` |
+| En `FormularioPedido`, cliente `null` significaba "el último registrado": una regla implícita | Ya no hay selección por defecto: cliente y producto son `null` hasta que el usuario los elige, "Confirmar pedido" se habilita solo con ambos y bajo el botón se indica qué falta ("Elige un cliente."). Pruebas: `PedidosViewModelTest` y `PedidosActivityTest` |
+| Revisar si inventario, promociones y `Despacho` son necesarios (KISS) | Se mantienen porque hoy los usa la app: `Despacho` asigna y libera repartidores para el servicio de seguimiento y la pantalla Repartidores (S8); el inventario alimenta Productos y el rechazo de pedidos sin ingredientes; las promociones marcan los productos con ★. Vienen de requisitos de semanas anteriores; eliminarlos quitaría funciones visibles |
+| `AppPizzeria.kt` (328 líneas) recibía los tres ViewModels | Se eliminó al pasar a una Activity por pantalla. `PantallasApp.kt` tiene un Composable de entrada por Activity que recibe solo su ViewModel, y la estructura común (barra, progreso, avisos) está en `MarcoPantalla.kt`. `RegistroViewModel` también se dividió en `ClientesViewModel` y `PedidosViewModel` |
+
 ## Pruebas
 
-### Unitarias y de integración en la JVM (75) — `./gradlew test`
+### Unitarias y de integración en la JVM (77) — `./gradlew test`
 
 | Módulo | Clase | Pruebas | Qué verifica |
 |---|---|---|---|
@@ -162,10 +172,11 @@ Columnas: `_id`, `cliente`, `correo`, `productos`, `total`, `estado`, `repartido
 | `datos` | `PedidoTest`, `ClientesTest` | 14 | Totales, promociones, combinación, clientes sin duplicados |
 | `datos` | `RepositoriosLocalesTest` | 7 | Repositorios reales: carga, stock, rechazos sin excepciones |
 | `datos` | `CicloPedidoTest` (S8) | 5 | Avanzar estado con asignación y liberación del repartidor más cercano; cancelar solo antes del reparto; notas |
-| `ui` | `PedidosViewModelTest` (S8) | 11 | Validación en tiempo real, botones por estado, avanzar/cancelar, evento de salida a reparto, enlace de confirmación, texto para compartir |
+| `ui` | `PedidosViewModelTest` (S8) | 11 | Validación en tiempo real, selección explícita de cliente y producto, botones por estado, avanzar/cancelar, evento de salida a reparto, enlace de confirmación, texto para compartir |
 | `ui` | `ClientesViewModelTest` | 6 | Formulario de cliente (venía de `RegistroViewModelTest`) |
 | `ui` | `RepartidoresViewModelTest` (S8) | 2 | Filas con distancia en formato chileno; se actualiza solo |
 | `ui` | `MainViewModelTest`, `ConsultaViewModelTest`, `MensajeResumenTest` | 5 | Resumen, catálogo e inventario |
+| `ui` | `ControlOperacionesTest` (S8) | 2 | Una excepción inesperada se muestra como aviso de error y se puede volver a operar |
 | `ui` | `IntegracionViewModelsTest` | 3 | ViewModels de distintas Activities sobre el mismo contenedor: un cliente registrado aparece en el formulario de pedidos; un pedido en reparto ocupa al repartidor en Repartidores y lo libera al entregarse |
 | `app` | `SeguimientoRepartoTest` (S8) | 3 | Lógica del servicio: entrega simulada, entrega confirmada en la app, pedido que no está en camino |
 | `app` | `FilasPedidosTest` (S8) | 2 | Filas del Content Provider y formato CSV |
@@ -191,7 +202,7 @@ dispositivo con los comandos de la sección siguiente: Android no deja que una a
 | 1 | Abrir la app | Logo, bienvenida, resumen y 4 botones + "Generar resumen" | Pendiente | Pendiente |
 | 2 | Tocar cada botón y volver con la flecha | Se abre la Activity correspondiente y se vuelve a la principal | Pendiente | Pendiente |
 | 3 | Pedidos: escribir `0`, `abc` y `12` en Cantidad | Error al instante, campo en rojo, "Confirmar pedido" deshabilitado | Pendiente | Pendiente |
-| 4 | Registrar un pedido con notas | Aparece primero en la lista; el resumen de la principal lo cuenta | Pendiente | Pendiente |
+| 4 | Elegir cliente y producto y registrar un pedido con notas | Sin elegir, el botón está deshabilitado y dice qué falta; el pedido aparece primero en la lista y el resumen de la principal lo cuenta | Pendiente | Pendiente |
 | 5 | Llevar el 1003 a "Enviar a reparto" | Notificación fija y "Pedido N° 1003 en camino"; en Repartidores, Pedro "En reparto: pedido N° 1003" | Pendiente | Pendiente |
 | 6 | Igual que 5, pero apretar Home y esperar 20 s | Llega "Pedido N° 1003 entregado" con la app en segundo plano | Pendiente | Pendiente |
 | 7 | Cancelar el 1001 | Diálogo de confirmación; queda "Cancelado" sin botones | Pendiente | Pendiente |
@@ -232,7 +243,7 @@ adb shell content query --uri content://cl.duoc.pizzeriaapp.pedidos/pedidos
 1. Abrir la carpeta del proyecto en Android Studio y esperar el *Gradle sync*.
 2. Elegir el AVD y presionar **Run ▶** (configuración `app`).
 
-- Pruebas en la JVM de todos los módulos: `./gradlew test` (75).
+- Pruebas en la JVM de todos los módulos: `./gradlew test` (77).
 - Pruebas instrumentadas, con un emulador encendido: `./gradlew connectedDebugAndroidTest` (13).
 
 ## Estructura modular

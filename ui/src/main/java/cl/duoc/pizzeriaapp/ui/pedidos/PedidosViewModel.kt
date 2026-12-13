@@ -36,9 +36,10 @@ import kotlinx.coroutines.flow.update
 const val CANTIDAD_MAXIMA_PEDIDO = 10
 const val LARGO_MAXIMO_NOTAS = 100
 
-// Campos del formulario. cliente = null significa "el último registrado". La cantidad se guarda
-// como texto, tal como se escribe en el OutlinedTextField, para poder mostrar el error
-// mientras el texto todavía no es un número válido.
+// Campos del formulario. cliente y producto son null hasta que el usuario los elige: no hay
+// selección por defecto (retroalimentación S7: antes, cliente null significaba "el último
+// registrado", una regla implícita). La cantidad se guarda como texto, tal como se escribe en
+// el OutlinedTextField, para poder mostrar el error mientras todavía no es un número válido.
 data class FormularioPedido(
     val cliente: Cliente? = null,
     val producto: Producto? = null,
@@ -70,7 +71,7 @@ data class EstadoPedidos(
     val clientes: List<Cliente>,
     val productos: List<OpcionProducto>,
     val pedidos: List<FilaPedido>,        // los más recientes primero
-    val formulario: FormularioPedido,     // con el cliente ya resuelto
+    val formulario: FormularioPedido,
     val errores: ErroresPedido,
     val operacion: EstadoOperacion,
     val destacado: Int? = null            // pedido abierto desde un enlace de confirmación
@@ -78,6 +79,15 @@ data class EstadoPedidos(
     // El botón de confirmar solo se habilita con el formulario completo y sin errores.
     val puedeRegistrar: Boolean
         get() = !operacion.enCurso && formulario.cliente != null && formulario.producto != null && !errores.hayErrores
+
+    // Qué falta elegir, para decirlo bajo el botón en vez de solo deshabilitarlo.
+    val faltaElegir: String?
+        get() = when {
+            formulario.cliente == null && formulario.producto == null -> "Elige un cliente y un producto."
+            formulario.cliente == null -> "Elige un cliente."
+            formulario.producto == null -> "Elige un producto."
+            else -> null
+        }
 
     // Mientras se registra o actualiza un pedido, los botones de la lista se deshabilitan.
     val puedeCambiarPedidos: Boolean get() = !operacion.enCurso
@@ -161,8 +171,7 @@ class PedidosViewModel(
                 clientes = listaClientes.asReversed(),
                 productos = listaProductos.map { OpcionProducto(it, "${it.nombreVisible()} · ${formatearCLP(it.precio)}") },
                 pedidos = listaPedidos.asReversed().map(::filaPedido),
-                // Si no se ha elegido un cliente, se propone el último registrado.
-                formulario = datos.copy(cliente = datos.cliente ?: listaClientes.lastOrNull()),
+                formulario = datos,
                 // Validación en tiempo real: los errores se derivan del texto actual en cada cambio.
                 errores = ErroresPedido(
                     cantidad = errorCantidad(datos.cantidad, CANTIDAD_MAXIMA_PEDIDO),
@@ -181,7 +190,7 @@ class PedidosViewModel(
     fun cambiarNotas(texto: String) = editar { it.copy(notas = texto) }
 
     fun registrar() {
-        // Se usa el estado ya resuelto (con el último cliente si no se eligió otro) y validado.
+        // Se usa el estado ya validado (errores calculados y selección completa).
         val actual = estado.value ?: return
         if (!actual.puedeRegistrar) return
         val datos = actual.formulario

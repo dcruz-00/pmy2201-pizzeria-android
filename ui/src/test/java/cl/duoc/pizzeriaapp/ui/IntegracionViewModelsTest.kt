@@ -73,12 +73,15 @@ class IntegracionViewModelsTest {
         val conCliente = clientes.estado.first { it?.operacion?.aviso != null && it.clientes.size == 3 }!!
         assertEquals("Cliente Marta Díaz registrado.", conCliente.operacion.aviso?.texto)
 
-        // PedidosViewModel (otra Activity) la propone para el pedido sin que nadie se lo diga.
+        // PedidosViewModel (otra Activity) ya la tiene para elegir, primera de la lista,
+        // sin que nadie se lo diga.
         val formulario = pedidos.estado.first { it?.clientes?.size == 3 }!!
-        assertEquals("Marta Díaz", formulario.formulario.cliente?.nombre)
+        val marta = formulario.clientes.first()
+        assertEquals("Marta Díaz", marta.nombre)
 
         // 2. Pedido de 2 Napolitanas para ella, con la cantidad escrita en el campo de texto.
         val napolitana = formulario.productos.first { it.producto.nombre == "Napolitana" }.producto
+        pedidos.elegirCliente(marta)
         pedidos.elegirProducto(napolitana)
         pedidos.cambiarCantidad("2")
         pedidos.registrar()

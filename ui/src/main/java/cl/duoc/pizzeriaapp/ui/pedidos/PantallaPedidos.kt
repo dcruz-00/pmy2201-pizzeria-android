@@ -135,6 +135,9 @@ private fun FormularioPedido(estado: EstadoPedidos, acciones: AccionesPedido) {
         Button(onClick = acciones.onRegistrar, enabled = estado.puedeRegistrar, modifier = Modifier.fillMaxWidth()) {
             Text("Confirmar pedido")
         }
+        estado.faltaElegir?.let { texto ->
+            Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

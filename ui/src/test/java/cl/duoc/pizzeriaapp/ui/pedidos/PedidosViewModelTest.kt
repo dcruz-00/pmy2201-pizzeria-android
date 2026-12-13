@@ -65,6 +65,7 @@ class PedidosViewModelTest {
     @Test
     fun los_errores_aparecen_y_desaparecen_mientras_se_escribe() = runTest {
         observar()
+        viewModel.elegirCliente(ana)
         viewModel.elegirProducto(pepperoni)
         assertEquals(ErroresPedido(), estado.errores) // valores iniciales válidos
         assertTrue(estado.puedeRegistrar)
@@ -86,6 +87,7 @@ class PedidosViewModelTest {
     @Test
     fun con_errores_no_se_llama_al_repositorio() = runTest {
         observar()
+        viewModel.elegirCliente(ana)
         viewModel.elegirProducto(pepperoni)
         viewModel.cambiarCantidad("abc")
         viewModel.registrar()
@@ -94,9 +96,10 @@ class PedidosViewModelTest {
     }
 
     @Test
-    fun registra_con_el_ultimo_cliente_la_cantidad_escrita_y_las_notas_sin_espacios() = runTest {
+    fun registra_con_el_cliente_elegido_la_cantidad_escrita_y_las_notas_sin_espacios() = runTest {
         observar()
         pedidos.respuesta = ResultadoPedido.Registrado(pedido(1004, EstadoPedido.EN_PREPARACION))
+        viewModel.elegirCliente(luis)
         viewModel.elegirProducto(pepperoni)
         viewModel.cambiarCantidad(" 2 ")
         viewModel.cambiarNotas("  tocar timbre ")
@@ -105,6 +108,7 @@ class PedidosViewModelTest {
         assertEquals(Triple(luis, pepperoni, 2), pedidos.llamadas.single())
         assertEquals("tocar timbre", pedidos.notasRecibidas.single())
         // Registrado: se limpian cantidad y notas, se mantienen cliente y producto.
+        assertEquals(luis, estado.formulario.cliente)
         assertEquals("1", estado.formulario.cantidad)
         assertEquals("", estado.formulario.notas)
         assertEquals(pepperoni, estado.formulario.producto)
@@ -113,6 +117,7 @@ class PedidosViewModelTest {
     @Test
     fun notas_vacias_se_envian_como_null() = runTest {
         observar()
+        viewModel.elegirCliente(ana)
         viewModel.elegirProducto(pepperoni)
         viewModel.cambiarNotas("   ")
         viewModel.registrar()
@@ -121,9 +126,21 @@ class PedidosViewModelTest {
     }
 
     @Test
-    fun sin_producto_no_se_puede_registrar() = runTest {
+    fun no_hay_seleccion_por_defecto_y_se_dice_que_falta_elegir() = runTest {
         observar()
+        // Hay clientes registrados, pero ninguno queda elegido sin que el usuario lo toque.
+        assertNull(estado.formulario.cliente)
         assertFalse(estado.puedeRegistrar)
+        assertEquals("Elige un cliente y un producto.", estado.faltaElegir)
+
+        viewModel.elegirProducto(pepperoni)
+        assertEquals("Elige un cliente.", estado.faltaElegir)
+        viewModel.registrar()
+        assertTrue(pedidos.llamadas.isEmpty())
+
+        viewModel.elegirCliente(ana)
+        assertNull(estado.faltaElegir)
+        assertTrue(estado.puedeRegistrar)
     }
 
     @Test

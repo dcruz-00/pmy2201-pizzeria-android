@@ -17,6 +17,7 @@ import cl.duoc.pizzeriaapp.servicios.Notificaciones
 import cl.duoc.pizzeriaapp.servicios.SeguimientoPedidoService
 import cl.duoc.pizzeriaapp.ui.AppPedidos
 import cl.duoc.pizzeriaapp.ui.pedidos.PedidosViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,8 +82,14 @@ class PedidosActivity : ActividadBase() {
     // La consulta va en Dispatchers.IO porque query() bloquea el hilo hasta tener los datos.
     private fun exportar() {
         lifecycleScope.launch {
-            val csv = withContext(Dispatchers.IO) {
-                contentResolver.query(ContratoPedidos.URI_PEDIDOS, null, null, null, null)?.use { it.aCsv() }
+            val csv = try {
+                withContext(Dispatchers.IO) {
+                    contentResolver.query(ContratoPedidos.URI_PEDIDOS, null, null, null, null)?.use { it.aCsv() }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null // se avisa abajo, sin cerrar la app
             }
             if (csv == null) {
                 Toast.makeText(this@PedidosActivity, "No se pudieron leer los pedidos.", Toast.LENGTH_SHORT).show()

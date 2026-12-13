@@ -6,9 +6,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.util.Log
 import androidx.core.content.ContextCompat
 import cl.duoc.pizzeriaapp.PizzeriaApplication
 import cl.duoc.pizzeriaapp.servicios.Notificaciones
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -40,6 +42,11 @@ class ConexionWifiReceiver : BroadcastReceiver() {
                 app.datos.resumen.actualizar() // sincronización (simulada) con la fuente de datos
                 val activos = app.datos.pedidos.pedidos.first().count { !it.estado.esFinal }
                 Notificaciones.avisarSincronizacion(app, activos)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // La sincronización es en segundo plano: si falla, se registra y no se avisa.
+                Log.e("ConexionWifi", "Falló la sincronización al conectar a Wi-Fi", e)
             } finally {
                 pendiente.finish()
             }

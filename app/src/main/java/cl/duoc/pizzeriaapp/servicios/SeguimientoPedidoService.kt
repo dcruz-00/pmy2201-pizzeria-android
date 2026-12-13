@@ -6,9 +6,11 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import cl.duoc.pizzeriaapp.PizzeriaApplication
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,6 +20,7 @@ import kotlinx.coroutines.launch
 
 // Tiempo que tarda el repartidor en llegar si nadie confirma la entrega antes (simulado).
 private const val TIEMPO_ENTREGA_MS = 20_000L
+private const val ETIQUETA_LOG = "SeguimientoPedido"
 
 // Servicio en primer plano que sigue los pedidos en camino y avisa al cliente cuando su pedido
 // sale y cuando llega (semana 8).
@@ -48,6 +51,12 @@ class SeguimientoPedidoService : Service() {
             enReparto[id] = alcance.launch {
                 try {
                     seguimiento.seguir(id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Un error en un seguimiento no debe cerrar la app ni cortar los otros: se
+                    // registra y el pedido queda para confirmarse a mano.
+                    Log.e(ETIQUETA_LOG, "Falló el seguimiento del pedido N° $id", e)
                 } finally {
                     enReparto.remove(id)
                     actualizarODetener()
