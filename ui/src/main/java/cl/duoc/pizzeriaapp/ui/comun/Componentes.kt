@@ -17,12 +17,15 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
 // Componentes visuales reutilizados por las pantallas. Solo presentación.
@@ -84,6 +87,37 @@ internal fun CampoTexto(
         isError = error != null,
         supportingText = if (textoInferior != null) { { Text(textoInferior) } } else null,
         keyboardOptions = KeyboardOptions(keyboardType = teclado),
+        modifier = modifier.fillMaxWidth()
+    )
+}
+
+// Campo de contraseña (EFT): oculta el texto con puntos y tiene un botón para mostrarlo.
+// - KeyboardType.Password: el teclado no guarda ni sugiere lo que se escribe.
+// - autoCorrectEnabled = false: sin autocorrección (cambiaría la contraseña).
+@Composable
+internal fun CampoContrasena(
+    etiqueta: String,
+    valor: String,
+    visible: Boolean,
+    onCambio: (String) -> Unit,
+    onAlternarVisible: () -> Unit,
+    modifier: Modifier = Modifier,
+    error: String? = null,
+    ayuda: String? = null
+) {
+    val textoInferior = error ?: ayuda
+    OutlinedTextField(
+        value = valor,
+        onValueChange = onCambio,
+        label = { Text(etiqueta) },
+        singleLine = true,
+        isError = error != null,
+        supportingText = if (textoInferior != null) { { Text(textoInferior) } } else null,
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+        trailingIcon = {
+            TextButton(onClick = onAlternarVisible) { Text(if (visible) "Ocultar" else "Mostrar") }
+        },
         modifier = modifier.fillMaxWidth()
     )
 }

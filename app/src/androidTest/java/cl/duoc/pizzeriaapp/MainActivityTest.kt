@@ -28,7 +28,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MainActivityTest {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val sesion = ReglaSesion() // EFT: sesión del personal antes de abrir la pantalla
+
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Before

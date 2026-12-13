@@ -6,12 +6,17 @@ import cl.duoc.pizzeriaapp.modelo.Cliente
 import cl.duoc.pizzeriaapp.modelo.PedidoRegistrado
 import cl.duoc.pizzeriaapp.modelo.Producto
 import cl.duoc.pizzeriaapp.modelo.RepartidorRegistrado
+import cl.duoc.pizzeriaapp.modelo.UsuarioSesion
+import cl.duoc.pizzeriaapp.repositorio.AutenticacionRepository
 import cl.duoc.pizzeriaapp.repositorio.ClienteRepository
 import cl.duoc.pizzeriaapp.repositorio.EstadoInventario
 import cl.duoc.pizzeriaapp.repositorio.PedidoRepository
 import cl.duoc.pizzeriaapp.repositorio.ProductoRepository
 import cl.duoc.pizzeriaapp.repositorio.RepartidorRepository
 import cl.duoc.pizzeriaapp.repositorio.ResultadoCambioEstado
+import cl.duoc.pizzeriaapp.repositorio.ResultadoLogin
+import cl.duoc.pizzeriaapp.repositorio.ResultadoRestablecer
+import cl.duoc.pizzeriaapp.repositorio.ResultadoSolicitudCodigo
 import cl.duoc.pizzeriaapp.repositorio.ResultadoPedido
 import cl.duoc.pizzeriaapp.repositorio.ResumenRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,4 +85,33 @@ class ResumenRepositoryFalso(inicial: ResumenPizzeria) : ResumenRepository {
 
 class RepartidorRepositoryFalso(iniciales: List<RepartidorRegistrado> = emptyList()) : RepartidorRepository {
     override val repartidores = MutableStateFlow(iniciales)
+}
+
+// EFT: autenticación falsa. Responde lo que la prueba le indique y registra las llamadas.
+class AutenticacionRepositoryFalso(sesionInicial: UsuarioSesion? = null) : AutenticacionRepository {
+    override val sesion = MutableStateFlow(sesionInicial)
+    var respuestaLogin: ResultadoLogin = ResultadoLogin.CredencialesInvalidas
+    var respuestaRestablecer: ResultadoRestablecer = ResultadoRestablecer.Restablecida
+    val llamadas = mutableListOf<String>()
+
+    override suspend fun sesionActual(): UsuarioSesion? = sesion.value
+
+    override suspend fun iniciarSesion(correo: String, contrasena: String): ResultadoLogin {
+        llamadas.add("login:$correo")
+        return respuestaLogin
+    }
+
+    override suspend fun cerrarSesion() {
+        sesion.value = null
+    }
+
+    override suspend fun solicitarCodigo(correo: String): ResultadoSolicitudCodigo {
+        llamadas.add("codigo:$correo")
+        return ResultadoSolicitudCodigo.Enviado
+    }
+
+    override suspend fun restablecer(correo: String, codigo: String, nueva: String, confirmacion: String): ResultadoRestablecer {
+        llamadas.add("restablecer:$correo:$codigo")
+        return respuestaRestablecer
+    }
 }

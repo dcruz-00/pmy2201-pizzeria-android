@@ -21,7 +21,7 @@
 
     <application
         android:name=".PizzeriaApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -29,11 +29,17 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.PizzeriaApp">
-        <!-- Pantalla principal: única Activity exportada, la abre el lanzador del teléfono. -->
+        <!-- EFT: allowBackup="false" y las reglas de xml/: la base de datos tiene hashes de
+             contraseñas y datos de clientes, así que no se respalda en la nube ni se copia a
+             otro teléfono. -->
+
+        <!-- Acceso (EFT): punto de entrada, la abre el lanzador del teléfono. singleTop: al tocar
+             la notificación del código se vuelve a la misma pantalla, sin perder lo escrito. -->
         <activity
-            android:name=".actividades.MainActivity"
+            android:name=".actividades.AccesoActivity"
             android:exported="true"
             android:label="@string/app_name"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.PizzeriaApp"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -43,11 +49,24 @@
             </intent-filter>
         </activity>
 
+        <!-- Pantalla principal del personal. EFT: ya no es el lanzador, se abre después de
+             iniciar sesión, así que deja de estar exportada. -->
+        <activity
+            android:name=".actividades.MainActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Portal del cliente (EFT). -->
+        <activity
+            android:name=".actividades.PortalClienteActivity"
+            android:exported="false" />
+
         <!-- Pantallas secundarias (semana 8). Solo se abren desde la app con intents explícitos,
              por eso exported="false". parentActivityName indica que su pantalla "padre" es la
              principal. -->
         <!-- Pedidos también se abre desde un enlace de confirmación: pizzeriaapp://pedido/1001.
-             Por eso es exported="true"; la Activity valida el enlace antes de usarlo. -->
+             Por eso es exported="true"; la Activity valida el enlace antes de usarlo y, desde la
+             EFT, exige una sesión del personal (sin sesión, abre el acceso). -->
         <activity
             android:name=".actividades.PedidosActivity"
             android:exported="true"

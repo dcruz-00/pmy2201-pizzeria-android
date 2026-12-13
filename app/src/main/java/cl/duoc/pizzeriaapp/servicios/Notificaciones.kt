@@ -14,6 +14,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.TaskStackBuilder
 import androidx.core.content.ContextCompat
 import cl.duoc.pizzeriaapp.R
+import cl.duoc.pizzeriaapp.actividades.AccesoActivity
 import cl.duoc.pizzeriaapp.actividades.PedidosActivity
 
 // Notificaciones de la app (semana 8). Hay un canal por tipo para que el usuario controle cada
@@ -21,16 +22,20 @@ import cl.duoc.pizzeriaapp.actividades.PedidosActivity
 // - Estado de los pedidos: avisos al cliente (en camino, entregado). Suenan.
 // - Seguimiento de repartos: notificación fija del servicio en primer plano. Silenciosa.
 // - Sincronización: aviso del Broadcast Receiver al conectarse a Wi-Fi. Silenciosa.
+// - Correo simulado (EFT): código de recuperación de contraseña. La app no tiene servidor de
+//   correo, así que el "correo" llega como notificación al mismo teléfono.
 object Notificaciones {
 
     private const val CANAL_PEDIDOS = "estado_pedidos"
     private const val CANAL_SEGUIMIENTO = "seguimiento_repartos"
     private const val CANAL_SINCRONIZACION = "sincronizacion"
+    private const val CANAL_CORREO = "correo_simulado"
 
     // ID de la notificación del servicio. Las de pedidos usan el N° del pedido (1001...),
     // así "en camino" y "entregado" del mismo pedido ocupan la misma notificación.
     const val ID_SERVICIO = 1
     private const val ID_SINCRONIZACION = 2
+    private const val ID_CODIGO = 3
 
     // Los canales existen desde Android 8 (API 26). Crearlos de nuevo no cambia nada, por eso
     // se llama sin problema cada vez que parte la app (PizzeriaApplication.onCreate).
@@ -44,7 +49,10 @@ object Notificaciones {
                 NotificationChannel(CANAL_SEGUIMIENTO, "Seguimiento de repartos", NotificationManager.IMPORTANCE_LOW)
                     .apply { description = "Notificación fija mientras hay pedidos en camino." },
                 NotificationChannel(CANAL_SINCRONIZACION, "Sincronización", NotificationManager.IMPORTANCE_LOW)
-                    .apply { description = "Aviso al sincronizar los pedidos cuando hay Wi-Fi." }
+                    .apply { description = "Aviso al sincronizar los pedidos cuando hay Wi-Fi." },
+                // EFT: HIGH para que el código aparezca encima de la pantalla (heads-up).
+                NotificationChannel(CANAL_CORREO, "Correo simulado", NotificationManager.IMPORTANCE_HIGH)
+                    .apply { description = "Códigos de recuperación de contraseña (la app no envía correos reales)." }
             )
         )
     }
@@ -102,6 +110,40 @@ object Notificaciones {
             .build()
         try {
             NotificationManagerCompat.from(context).notify(ID_SINCRONIZACION, notificacion)
+        } catch (e: SecurityException) {
+            // Permiso retirado entre la revisión y el aviso: no se muestra.
+        }
+    }
+
+    // Código de recuperación (EFT). VISIBILITY_PRIVATE: en la pantalla bloqueada se ve el título
+    // pero no el código. Al tocarla vuelve a la pantalla de acceso (singleTop: la misma, con lo
+    // que el usuario ya escribió).
+    fun avisarCodigo(context: Context, correo: String, nombre: String, codigo: String, minutos: Long) {
+        if (!permitidas(context)) return
+        val texto = "Hola, $nombre. Tu código para $correo es $codigo. Vence en $minutos minutos. " +
+                "Si no lo pediste, ignora este mensaje."
+        val abrirAcceso = PendingIntent.getActivity(
+            context, 0, Intent(context, AccesoActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notificacion = NotificationCompat.Builder(context, CANAL_CORREO)
+            .setSmallIcon(R.drawable.ic_notificacion)
+            .setContentTitle("Correo: tu código es $codigo")
+            .setContentText(texto)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                NotificationCompat.Builder(context, CANAL_CORREO)
+                    .setSmallIcon(R.drawable.ic_notificacion)
+                    .setContentTitle("Correo: código de recuperación")
+                    .build()
+            )
+            .setPriority(NotificationCompat.PRIORITY_HIGH) // Android 7 (sin canales)
+            .setAutoCancel(true)
+            .setContentIntent(abrirAcceso)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(ID_CODIGO, notificacion)
         } catch (e: SecurityException) {
             // Permiso retirado entre la revisión y el aviso: no se muestra.
         }

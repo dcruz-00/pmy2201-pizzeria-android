@@ -41,7 +41,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PedidosActivityTest {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val sesion = ReglaSesion() // EFT: sesión del personal antes de abrir la pantalla
+
+    @get:Rule(order = 1)
     val compose = createEmptyComposeRule() // la Activity se abre en cada prueba, con su intent
 
     private val contexto = InstrumentationRegistry.getInstrumentation().targetContext

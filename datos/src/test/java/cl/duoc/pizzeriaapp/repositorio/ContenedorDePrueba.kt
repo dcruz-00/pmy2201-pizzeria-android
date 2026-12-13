@@ -8,10 +8,16 @@ import java.time.LocalDate
 // cada prueba; se carga la demostración) con el SQLite compilado para la JVM y fecha fija dentro
 // del período de promoción. Room no usa el Context en una base en memoria con driver propio, por
 // eso basta uno vacío.
-fun nuevoContenedor(): ContenedorDatos =
+// reloj y enviador: las pruebas de autenticación controlan la hora y capturan los códigos.
+fun nuevoContenedor(
+    reloj: () -> Long = { System.currentTimeMillis() },
+    enviador: EnviadorCodigos = EnviadorCodigos { _, _, _, _ -> }
+): ContenedorDatos =
     ContenedorDatos(
         ContextWrapper(null),
         enMemoria = true,
         hoy = { LocalDate.of(2026, 11, 15) },
-        driver = BundledSQLiteDriver()
+        reloj = reloj,
+        driver = BundledSQLiteDriver(),
+        enviadorCodigos = enviador
     )

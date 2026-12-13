@@ -12,7 +12,12 @@ import cl.duoc.pizzeriaapp.servicios.Notificaciones
 // Se registra en AndroidManifest.xml con android:name=".PizzeriaApplication".
 class PizzeriaApplication : Application() {
     // EFT: el contenedor abre la base de datos Room (pizzeria.db) con el Context de la app.
-    val datos: ContenedorDatos by lazy { ContenedorDatos(this) }
+    // Los códigos de recuperación se "envían" como notificación (no hay servidor de correo).
+    val datos: ContenedorDatos by lazy {
+        ContenedorDatos(this, enviadorCodigos = { correo, nombre, codigo, minutos ->
+            Notificaciones.avisarCodigo(this, correo, nombre, codigo, minutos)
+        })
+    }
 
     override fun onCreate() {
         super.onCreate()

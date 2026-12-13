@@ -5,6 +5,11 @@ import android.os.Build
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.platform.app.InstrumentationRegistry
+import cl.duoc.pizzeriaapp.datos.CUENTA_PERSONAL
+import cl.duoc.pizzeriaapp.datos.CuentaDemostracion
+import cl.duoc.pizzeriaapp.repositorio.ResultadoLogin
+import kotlinx.coroutines.runBlocking
+import org.junit.rules.ExternalResource
 
 // Apoyo común de las pruebas instrumentadas (corren en el emulador, dentro del proceso de la app).
 
@@ -22,5 +27,22 @@ fun concederPermisoNotificaciones() {
         instrumentacion.uiAutomation.grantRuntimePermission(
             instrumentacion.targetContext.packageName, Manifest.permission.POST_NOTIFICATIONS
         )
+    }
+}
+
+// EFT: las pantallas del personal exigen sesión. Esta regla la inicia ANTES de que la regla de
+// Compose abra la Activity (por eso va con order = 0). cuenta = null: deja la sesión cerrada
+// (para probar el acceso). Las pruebas usan la base de datos real de la app: si se cambió la
+// contraseña de la cuenta de demostración a mano, desinstalar la app antes de correrlas.
+class ReglaSesion(private val cuenta: CuentaDemostracion? = CUENTA_PERSONAL) : ExternalResource() {
+    override fun before() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as PizzeriaApplication
+        runBlocking {
+            app.datos.autenticacion.cerrarSesion()
+            if (cuenta != null) {
+                val resultado = app.datos.autenticacion.iniciarSesion(cuenta.correo, cuenta.contrasena)
+                check(resultado is ResultadoLogin.Exitoso) { "No se pudo iniciar sesión con ${cuenta.correo}: $resultado" }
+            }
+        }
     }
 }

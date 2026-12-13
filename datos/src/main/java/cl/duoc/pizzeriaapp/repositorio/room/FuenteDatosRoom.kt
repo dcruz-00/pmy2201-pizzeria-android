@@ -10,13 +10,18 @@ import cl.duoc.pizzeriaapp.bd.LineaPedidoEntity
 import cl.duoc.pizzeriaapp.bd.MovimientoEntity
 import cl.duoc.pizzeriaapp.bd.PedidoEntity
 import cl.duoc.pizzeriaapp.bd.StockEntity
+import cl.duoc.pizzeriaapp.bd.UsuarioEntity
 import cl.duoc.pizzeriaapp.bd.aEntidad
+import cl.duoc.pizzeriaapp.datos.CUENTA_CLIENTE
+import cl.duoc.pizzeriaapp.datos.CUENTA_PERSONAL
 import cl.duoc.pizzeriaapp.datos.RegistroClientes
 import cl.duoc.pizzeriaapp.datos.RegistroPedidos
 import cl.duoc.pizzeriaapp.datos.cargarDemostracion
 import cl.duoc.pizzeriaapp.datos.crearInventarioInicial
 import cl.duoc.pizzeriaapp.datos.crearRepartidoresIniciales
 import cl.duoc.pizzeriaapp.modelo.Catalogo
+import cl.duoc.pizzeriaapp.modelo.Rol
+import cl.duoc.pizzeriaapp.seguridad.Contrasenas
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -61,6 +66,13 @@ internal class FuenteDatosRoom(
     // base, aunque otra operación escriba entre una consulta y la siguiente.
     private suspend fun <T> leerConsistente(lectura: suspend () -> T): T =
         bd.useReaderConnection { conexion -> conexion.deferredTransaction { lectura() } }
+
+    // Lectura simple, sin transacción (cuando lo que sigue es lento, como calcular un hash, y no
+    // conviene retener la conexión de escritura mientras tanto).
+    suspend fun <T> consultar(consulta: suspend () -> T): T {
+        asegurarDatos()
+        return consulta()
+    }
 
     suspend fun <T> transaccion(operacion: suspend () -> T): T {
         asegurarDatos()
@@ -127,5 +139,22 @@ internal class FuenteDatosRoom(
         for (movimiento in inventario.historial) {
             bd.inventario().insertarMovimiento(MovimientoEntity(descripcion = movimiento.descripcion, cambios = movimiento.cambios, momento = momento))
         }
+
+        // Cuentas (EFT): una del personal y la de Ana, ya activada.
+        val personal = Contrasenas.calcular(CUENTA_PERSONAL.contrasena)
+        bd.usuarios().insertar(
+            UsuarioEntity(
+                nombre = CUENTA_PERSONAL.nombre, correo = CUENTA_PERSONAL.correo, rol = Rol.PERSONAL,
+                hash = personal.hash, sal = personal.sal, iteraciones = personal.iteraciones
+            )
+        )
+        val cliente = Contrasenas.calcular(CUENTA_CLIENTE.contrasena)
+        bd.usuarios().insertar(
+            UsuarioEntity(
+                nombre = CUENTA_CLIENTE.nombre, correo = CUENTA_CLIENTE.correo, rol = Rol.CLIENTE,
+                hash = cliente.hash, sal = cliente.sal, iteraciones = cliente.iteraciones,
+                clienteId = idPorCorreo.getValue(CUENTA_CLIENTE.correo)
+            )
+        )
     }
 }

@@ -44,6 +44,16 @@ fun crearInventarioInicial(): Inventario = Inventario(
     )
 )
 
+// Cuentas de demostración (EFT). Las contraseñas solo existen aquí para cargar la demostración;
+// en la base de datos se guarda su hash. En una app real no habría contraseñas en el código:
+// el administrador crearía su cuenta al instalar.
+data class CuentaDemostracion(val nombre: String, val correo: String, val contrasena: String)
+
+val CUENTA_PERSONAL = CuentaDemostracion("Administración", "admin@pizzeria.cl", "Pizza2026")
+
+// Ana tiene su cuenta activada. Luis no: sirve para mostrar cómo un cliente activa su acceso.
+val CUENTA_CLIENTE = CuentaDemostracion("Ana Pérez", "ana@mail.cl", "Cliente2026")
+
 fun crearRepartidoresIniciales(): List<Repartidor> = listOf(
     Repartidor("Carlos", "+56 (911) 112-222", "moto", 1.2),
     Repartidor("Ana", "+56 (933) 334-444", "auto", 3.5),

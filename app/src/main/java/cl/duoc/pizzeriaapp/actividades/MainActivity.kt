@@ -7,8 +7,9 @@ import cl.duoc.pizzeriaapp.ui.AppInicio
 import cl.duoc.pizzeriaapp.ui.Destino
 import cl.duoc.pizzeriaapp.ui.inicio.MainViewModel
 
-// Pantalla principal y punto de entrada de la app (LAUNCHER en el manifest).
-// Muestra el logo, el resumen y un botón por pantalla; cada botón abre otra Activity.
+// Pantalla principal del personal. Muestra el logo, el resumen y un botón por pantalla; cada
+// botón abre otra Activity. EFT: ya no es el punto de entrada (lo es AccesoActivity) y exige
+// una sesión del personal (rol por defecto de ActividadBase).
 class MainActivity : ActividadBase() {
 
     // by viewModels crea el ViewModel con su fábrica la primera vez y entrega el mismo al
@@ -17,7 +18,7 @@ class MainActivity : ActividadBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mostrar { AppInicio(viewModel, onIrA = ::abrir) }
+        mostrar { AppInicio(viewModel, onIrA = ::abrir, onCerrarSesion = ::cerrarSesion) }
     }
 
     // Intent explícito: nombra la clase exacta de la Activity que se abre, dentro de esta app.

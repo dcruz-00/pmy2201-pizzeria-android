@@ -115,3 +115,46 @@ fun errorNotas(texto: String, maximo: Int): String? {
     val largo = texto.trim().length
     return if (largo > maximo) "Máximo $maximo caracteres (tienes $largo)." else null
 }
+
+// ===================== Inicio de sesión y contraseñas (EFT) =====================
+
+// Largo permitido de una contraseña. 64 como máximo evita entradas enormes que harían más
+// lento el hash, y alcanza para frases largas.
+val RANGO_LARGO_CONTRASENA = 8..64
+
+private val REGEX_LETRA = Regex("\\p{L}")
+private val REGEX_DIGITO = Regex("\\d")
+
+// Código de recuperación: exactamente 6 dígitos.
+private val REGEX_CODIGO = Regex("\\d{6}")
+
+fun errorCorreo(texto: String): String? = when {
+    texto.isBlank() -> "Ingresa tu correo."
+    !esCorreoValido(texto.trim()) -> "Correo: formato nombre@dominio.cl."
+    else -> null
+}
+
+// Al iniciar sesión solo se pide que no esté vacía: las reglas de una contraseña nueva no se
+// revelan ni se aplican a contraseñas que ya existen.
+fun errorContrasenaIngresada(texto: String): String? =
+    if (texto.isEmpty()) "Ingresa tu contraseña." else null
+
+// Reglas de una contraseña nueva: largo, al menos una letra y un número, sin espacios al
+// inicio ni al final (suelen ser un error al copiar y pegar).
+fun errorContrasenaNueva(texto: String): String? = when {
+    texto.length !in RANGO_LARGO_CONTRASENA ->
+        "Entre ${RANGO_LARGO_CONTRASENA.first} y ${RANGO_LARGO_CONTRASENA.last} caracteres."
+    !REGEX_LETRA.containsMatchIn(texto) || !REGEX_DIGITO.containsMatchIn(texto) ->
+        "Debe tener al menos una letra y un número."
+    texto != texto.trim() -> "Sin espacios al inicio ni al final."
+    else -> null
+}
+
+fun errorConfirmacion(contrasena: String, confirmacion: String): String? = when {
+    confirmacion.isEmpty() -> "Repite la contraseña."
+    confirmacion != contrasena -> "Las contraseñas no coinciden."
+    else -> null
+}
+
+fun errorCodigo(texto: String): String? =
+    if (REGEX_CODIGO.matches(texto.trim())) null else "El código tiene 6 dígitos."

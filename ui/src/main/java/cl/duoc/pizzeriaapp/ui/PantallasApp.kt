@@ -1,16 +1,22 @@
 package cl.duoc.pizzeriaapp.ui
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cl.duoc.pizzeriaapp.ui.acceso.AccesoViewModel
+import cl.duoc.pizzeriaapp.ui.acceso.AccionesAcceso
+import cl.duoc.pizzeriaapp.ui.acceso.PantallaAcceso
 import cl.duoc.pizzeriaapp.ui.clientes.AccionesCliente
 import cl.duoc.pizzeriaapp.ui.clientes.ClientesViewModel
 import cl.duoc.pizzeriaapp.ui.clientes.PantallaClientes
@@ -22,6 +28,8 @@ import cl.duoc.pizzeriaapp.ui.inicio.PantallaInicio
 import cl.duoc.pizzeriaapp.ui.pedidos.AccionesPedido
 import cl.duoc.pizzeriaapp.ui.pedidos.PantallaPedidos
 import cl.duoc.pizzeriaapp.ui.pedidos.PedidosViewModel
+import cl.duoc.pizzeriaapp.ui.portal.PantallaPortal
+import cl.duoc.pizzeriaapp.ui.portal.PortalClienteViewModel
 import cl.duoc.pizzeriaapp.ui.repartidores.PantallaRepartidores
 import cl.duoc.pizzeriaapp.ui.repartidores.RepartidoresViewModel
 
@@ -38,14 +46,67 @@ enum class Destino(val titulo: String, val icono: ImageVector) {
 // su estado y entregan a cada pantalla solo los datos que muestra y las funciones de sus acciones.
 // collectAsStateWithLifecycle deja de observar cuando la Activity pasa a segundo plano.
 
+// EFT: pantalla de acceso (inicio de sesión y recuperación de contraseña).
 @Composable
-fun AppInicio(viewModel: MainViewModel, onIrA: (Destino) -> Unit) {
+fun AppAcceso(viewModel: AccesoViewModel) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    MarcoPantalla(
+        titulo = "Acceso",
+        cargando = estado == null,
+        operacion = estado?.operacion,
+        onAvisoMostrado = viewModel::avisoMostrado
+    ) {
+        estado?.let {
+            PantallaAcceso(
+                it,
+                AccionesAcceso(
+                    onCorreo = viewModel::cambiarCorreo,
+                    onContrasena = viewModel::cambiarContrasena,
+                    onCodigo = viewModel::cambiarCodigo,
+                    onNueva = viewModel::cambiarNueva,
+                    onConfirmacion = viewModel::cambiarConfirmacion,
+                    onAlternarContrasenas = viewModel::alternarContrasenas,
+                    onIniciarSesion = viewModel::iniciarSesion,
+                    onIrARecuperar = viewModel::irARecuperar,
+                    onSolicitarCodigo = viewModel::solicitarCodigo,
+                    onRestablecer = viewModel::restablecer,
+                    onVolver = viewModel::volverAlInicio
+                )
+            )
+        }
+    }
+}
+
+// EFT: portal del cliente.
+@Composable
+fun AppPortalCliente(viewModel: PortalClienteViewModel, onCerrarSesion: () -> Unit) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    MarcoPantalla(
+        titulo = "Mis pedidos",
+        cargando = estado == null,
+        acciones = { BotonCerrarSesion(onCerrarSesion) }
+    ) {
+        estado?.let { PantallaPortal(it) }
+    }
+}
+
+// Botón de la barra superior para cerrar sesión (EFT).
+@Composable
+fun BotonCerrarSesion(onCerrarSesion: () -> Unit) {
+    IconButton(onClick = onCerrarSesion) {
+        Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Cerrar sesión")
+    }
+}
+
+@Composable
+fun AppInicio(viewModel: MainViewModel, onIrA: (Destino) -> Unit, onCerrarSesion: () -> Unit) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     MarcoPantalla(
         titulo = "Pizzería",
         cargando = estado == null,
         operacion = estado?.operacion,
-        onAvisoMostrado = viewModel::avisoMostrado
+        onAvisoMostrado = viewModel::avisoMostrado,
+        acciones = { BotonCerrarSesion(onCerrarSesion) }
     ) {
         estado?.let { PantallaInicio(it, onIrA = onIrA, onGenerarResumen = viewModel::generarResumen) }
     }

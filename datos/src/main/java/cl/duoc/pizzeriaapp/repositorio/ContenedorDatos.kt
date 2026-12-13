@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.sqlite.SQLiteDriver
 import cl.duoc.pizzeriaapp.bd.BaseDatosPizzeria
 import cl.duoc.pizzeriaapp.datos.crearCatalogoInicial
+import cl.duoc.pizzeriaapp.repositorio.room.AutenticacionRepositoryRoom
 import cl.duoc.pizzeriaapp.repositorio.room.ClienteRepositoryRoom
 import cl.duoc.pizzeriaapp.repositorio.room.FuenteDatosRoom
 import cl.duoc.pizzeriaapp.repositorio.room.PedidoRepositoryRoom
@@ -23,7 +24,8 @@ class ContenedorDatos(
     enMemoria: Boolean = false,                       // las pruebas usan una base en memoria
     hoy: () -> LocalDate = { LocalDate.now() },       // las pruebas fijan la fecha
     reloj: () -> Long = { System.currentTimeMillis() },
-    driver: SQLiteDriver? = null                      // las pruebas de la JVM pasan su driver
+    driver: SQLiteDriver? = null,                     // las pruebas de la JVM pasan su driver
+    enviadorCodigos: EnviadorCodigos = EnviadorCodigos { _, _, _, _ -> } // la app pasa la notificación
 ) {
     private val bd = BaseDatosPizzeria.crear(context.applicationContext ?: context, enMemoria, driver)
     private val fuente = FuenteDatosRoom(bd, crearCatalogoInicial(), hoy, reloj)
@@ -33,6 +35,7 @@ class ContenedorDatos(
     val pedidos: PedidoRepository = PedidoRepositoryRoom(fuente)
     val resumen: ResumenRepository = ResumenRepositoryRoom(fuente)
     val repartidores: RepartidorRepository = RepartidorRepositoryRoom(fuente)
+    val autenticacion: AutenticacionRepository = AutenticacionRepositoryRoom(fuente, enviadorCodigos)
 
     // Cierra la base de datos (las pruebas lo llaman al terminar).
     fun cerrar() = bd.close()
