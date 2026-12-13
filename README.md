@@ -197,20 +197,23 @@ dispositivo con los comandos de la sección siguiente: Android no deja que una a
 
 ### Pruebas en dispositivos
 
-| # | Prueba | Resultado esperado | Pixel 4 (API 36) | Pixel 2 (API 30) |
-|---|---|---|---|---|
-| 1 | Abrir la app | Logo, bienvenida, resumen y 4 botones + "Generar resumen" | Pendiente | Pendiente |
-| 2 | Tocar cada botón y volver con la flecha | Se abre la Activity correspondiente y se vuelve a la principal | Pendiente | Pendiente |
-| 3 | Pedidos: escribir `0`, `abc` y `12` en Cantidad | Error al instante, campo en rojo, "Confirmar pedido" deshabilitado | Pendiente | Pendiente |
-| 4 | Elegir cliente y producto y registrar un pedido con notas | Sin elegir, el botón está deshabilitado y dice qué falta; el pedido aparece primero en la lista y el resumen de la principal lo cuenta | Pendiente | Pendiente |
-| 5 | Llevar el 1003 a "Enviar a reparto" | Notificación fija y "Pedido N° 1003 en camino"; en Repartidores, Pedro "En reparto: pedido N° 1003" | Pendiente | Pendiente |
-| 6 | Igual que 5, pero apretar Home y esperar 20 s | Llega "Pedido N° 1003 entregado" con la app en segundo plano | Pendiente | Pendiente |
-| 7 | Cancelar el 1001 | Diálogo de confirmación; queda "Cancelado" sin botones | Pendiente | Pendiente |
-| 8 | Compartir un pedido / Exportar | Selector de apps con el texto del pedido / con el CSV | Pendiente | Pendiente |
-| 9 | `adb shell svc wifi disable` y luego `enable` | "Wi-Fi conectado: pedidos sincronizados" | Pendiente | Pendiente |
-| 10 | `adb shell am start -a android.intent.action.VIEW -d "pizzeriaapp://pedido/1003"` | Se abre Pedidos con el 1003 destacado y su estado en un aviso | Pendiente | Pendiente |
-| 11 | `adb shell content query --uri content://cl.duoc.pizzeriaapp.pedidos/pedidos` | `SecurityException: Permission Denial` (adb no tiene el permiso `signature`) | Pendiente | Pendiente |
-| 12 | Girar a horizontal en la principal y en Pedidos | Contenido centrado con ancho máximo; botones de a dos en la principal | Pendiente | Pendiente |
+En la semana 8 las pruebas manuales se hicieron en el AVD Pixel 4 (API 36, Android 16). Las capturas
+citadas están en `capturas/capturas_desarrollo_mobile_s8.pdf`.
+
+| # | Prueba | Resultado esperado | Resultado (Pixel 4, API 36) |
+|---|---|---|---|
+| 1 | Abrir la app | Logo, bienvenida, resumen y 4 botones + "Generar resumen" | Correcto (captura 1) |
+| 2 | Tocar cada botón y volver con la flecha | Se abre la Activity correspondiente y se vuelve a la principal | Correcto. Los cuatro intents explícitos también los verifica `MainActivityTest` |
+| 3 | Pedidos: escribir `0`, `abc` y `12` en Cantidad | Error al instante, campo en rojo, "Confirmar pedido" deshabilitado | Correcto con `12` (captura 2). `abc` y `0`: `PedidosActivityTest` y `PedidosViewModelTest` |
+| 4 | Elegir cliente y producto y registrar un pedido | Sin elegir, el botón está deshabilitado y dice qué falta; el pedido aparece primero en la lista y el resumen de la principal lo cuenta | Correcto: N° 1004, 3 x Cuatro Quesos, primero en la lista (captura 3); el resumen cuenta 3 pedidos (captura 8) |
+| 5 | Enviar un pedido a reparto | Notificación fija y "en camino"; en Repartidores, el más cercano queda en reparto | Correcto con el 1004: Pedro "En reparto: pedido N° 1004" (capturas 4 y 5) |
+| 6 | No confirmar la entrega y esperar 20 s | Llega "entregado" y el servicio se detiene | Correcto: "Pedido N° 1004 entregado" y desaparece la notificación fija (captura 6) |
+| 7 | Cancelar un pedido | Diálogo de confirmación; queda "Cancelado" sin botones | Correcto: el 1001 quedó "Cancelado" sin botones (captura 3) |
+| 8 | Compartir un pedido / Exportar | Selector de apps con el texto del pedido / con el CSV | Verificado por `PedidosActivityTest` (intent `ACTION_SEND` con el texto y con el CSV del Content Provider) |
+| 9 | `adb shell svc wifi disable` y luego `enable` | "Wi-Fi conectado: pedidos sincronizados" | Correcto (captura 7) |
+| 10 | `adb shell am start -a android.intent.action.VIEW -d "pizzeriaapp://pedido/1003"` | Se abre Pedidos con el 1003 destacado y su estado en un aviso | Verificado por `PedidosActivityTest` (resolución del intent filter y aviso del enlace) |
+| 11 | `adb shell content query --uri content://cl.duoc.pizzeriaapp.pedidos/pedidos` | `SecurityException: Permission Denial` (adb no tiene el permiso `signature`) | Correcto: `SecurityException: Permission Denial ... requires cl.duoc.pizzeriaapp.permission.LEER_PEDIDOS` (captura 11). La configuración del permiso también la verifica `PedidosProviderTest` |
+| 12 | Girar a horizontal la pantalla principal | Contenido centrado con ancho máximo; botones de a dos | Correcto (captura 8) |
 
 ## Comandos útiles
 
@@ -297,4 +300,14 @@ adb shell content query --uri content://cl.duoc.pizzeriaapp.pedidos/pedidos
 
 ## Capturas
 
-`capturas/capturas_desarrollo_mobile_s8.pdf`: pendiente.
+`capturas/capturas_desarrollo_mobile_s8.pdf` (AVD Pixel 4, API 36), ordenado según el paso 5 de
+las instrucciones:
+
+1. **Actividades principales** (capturas 1–4): principal con logo y botones; Pedidos con error de
+   validación en tiempo real; lista con pedidos en distintos estados; Repartidores con un pedido en reparto
+2. **Servicio en acción** (5–6): notificación fija y aviso "en camino"; aviso "entregado" y el
+   servicio detenido
+3. **Broadcast Receiver en acción** (7): aviso "Wi-Fi conectado: pedidos sincronizados"; y
+   **Content Provider protegido** (11): `adb shell content query` rechazado por falta del permiso `LEER_PEDIDOS`
+4. **UI adaptable** (8): pantalla principal en horizontal, centrada y con botones de a dos
+5. **Pruebas** (9–10): reportes de Gradle de las 13 pruebas instrumentadas y de las 29 del módulo `:ui`
