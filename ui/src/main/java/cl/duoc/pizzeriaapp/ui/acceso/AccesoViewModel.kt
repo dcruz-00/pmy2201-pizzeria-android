@@ -157,7 +157,8 @@ class AccesoViewModel(private val autenticacion: AutenticacionRepository) : View
                     irA(
                         PasoAcceso.RESTABLECER,
                         indicacion = "Si $correo es de una cuenta o de un cliente registrado, le enviamos un " +
-                                "código de 6 dígitos. Revisa tus notificaciones (correo simulado)."
+                                "código de 6 dígitos. Revisa tus notificaciones (correo simulado). Si no llega, " +
+                                "confirma con la pizzería el correo con que te registraron."
                     )
                     Aviso("Código enviado.", esError = false)
                 }

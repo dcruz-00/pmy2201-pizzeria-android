@@ -14,6 +14,7 @@ import cl.duoc.pizzeriaapp.PizzeriaApplication
 import cl.duoc.pizzeriaapp.modelo.Rol
 import cl.duoc.pizzeriaapp.repositorio.ContenedorDatos
 import cl.duoc.pizzeriaapp.servicios.Notificaciones
+import cl.duoc.pizzeriaapp.servicios.PlanificadorAlertas
 import cl.duoc.pizzeriaapp.ui.theme.PizzeriaAppTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -35,7 +36,12 @@ abstract class ActividadBase : ComponentActivity() {
     private var mensajeSinPermiso = ""
     private val pedirPermiso =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
-            if (!concedido) Toast.makeText(this, mensajeSinPermiso, Toast.LENGTH_LONG).show()
+            if (concedido) {
+                // EFT: las alertas que esperaban el permiso se revisan y muestran de inmediato.
+                PlanificadorAlertas.revisarAhora(this)
+            } else {
+                Toast.makeText(this, mensajeSinPermiso, Toast.LENGTH_LONG).show()
+            }
         }
 
     // onStart y no onCreate: también se revisa al volver a la app (la sesión pudo vencer o

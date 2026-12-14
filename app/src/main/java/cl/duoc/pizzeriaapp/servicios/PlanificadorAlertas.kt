@@ -10,6 +10,7 @@ import cl.duoc.pizzeriaapp.alertas.MINUTOS_AVISO_PROGRAMADA
 import cl.duoc.pizzeriaapp.modelo.PedidoRegistrado
 import java.time.Instant
 import java.time.ZoneId
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 // Cuándo se revisan las alertas (EFT). Tres disparadores:
@@ -22,6 +23,7 @@ object PlanificadorAlertas {
 
     private const val PERIODICA = "revision_alertas_periodica"
     private const val INMEDIATA = "revision_alertas_inmediata"
+    private const val MANUAL = "revision_alertas_manual"
     private const val MINUTOS_PERIODO = 15L
 
     // KEEP: si ya está programada (por ejemplo, al abrir la app otra vez), se deja como está.
@@ -34,6 +36,14 @@ object PlanificadorAlertas {
     fun revisarAhora(contexto: Context) {
         val trabajo = OneTimeWorkRequestBuilder<RevisionAlertasWorker>().build()
         WorkManager.getInstance(contexto).enqueueUniqueWork(INMEDIATA, ExistingWorkPolicy.REPLACE, trabajo)
+    }
+
+    // Revisión pedida con la campana de Actividad. Tiene su propio nombre para que una revisión
+    // automática no la reemplace; devuelve su id para que la pantalla siga su resultado.
+    fun revisarManual(contexto: Context): UUID {
+        val trabajo = OneTimeWorkRequestBuilder<RevisionAlertasWorker>().build()
+        WorkManager.getInstance(contexto).enqueueUniqueWork(MANUAL, ExistingWorkPolicy.REPLACE, trabajo)
+        return trabajo.id
     }
 
     // Un trabajo por pedido programado ("programada-1004"), con el retraso hasta el aviso.

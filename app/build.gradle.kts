@@ -11,7 +11,9 @@ android {
 
     defaultConfig {
         applicationId = "cl.duoc.pizzeriaapp"
-        minSdk = 24
+        // EFT: 26 (Android 8.0). El hash de contraseñas (PBKDF2WithHmacSHA256) existe en
+        // Android solo desde la API 26: en Android 7 el inicio de sesión fallaría.
+        minSdk = 26
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
@@ -36,8 +38,9 @@ android {
     }
 
     compileOptions {
-        // java.time (LocalDate) existe en Android solo desde la API 26.
-        // El desugaring la incluye en la app para que funcione desde la API 24 (minSdk).
+        // java.time (LocalDate) viene en Android desde la API 26 (el minSdk desde la EFT). El
+        // desugaring se mantiene porque agrega las funciones de Java más nuevas que Android 8
+        // todavía no trae.
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11

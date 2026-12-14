@@ -71,7 +71,8 @@ data class FilaCliente(
     val preferencias: String?,     // null si no tiene
     val resumen: String,           // "3 pedidos · 1 en curso · $45.000 en compras"
     val historial: List<String>,   // "N° 1003 · 15/12/2026 · Entregado · $11.890", más recientes primero
-    val puedeEliminar: Boolean     // sin pedidos en curso
+    val puedeEliminar: Boolean,    // sin pedidos en curso
+    val motivoNoEliminar: String?  // por qué no se puede eliminar (null si se puede)
 )
 
 fun filaCliente(cliente: Cliente, pedidos: List<PedidoRegistrado>): FilaCliente {
@@ -89,7 +90,12 @@ fun filaCliente(cliente: Cliente, pedidos: List<PedidoRegistrado>): FilaCliente 
         historial = pedidos.sortedByDescending { it.id }.map {
             "N° ${it.id} · ${formatearFecha(it.fecha)} · ${it.estado.etiqueta} · ${formatearCLP(it.totales.total)}"
         },
-        puedeEliminar = resumen.activos == 0
+        puedeEliminar = resumen.activos == 0,
+        motivoNoEliminar = when (resumen.activos) {
+            0 -> null
+            1 -> "No se puede eliminar: tiene 1 pedido en curso."
+            else -> "No se puede eliminar: tiene ${resumen.activos} pedidos en curso."
+        }
     )
 }
 

@@ -12,7 +12,9 @@ android {
     }
 
     defaultConfig {
-        minSdk = 24
+        // EFT: 26 (Android 8.0). El hash de contraseñas (PBKDF2WithHmacSHA256) existe en
+        // Android solo desde la API 26: en Android 7 el inicio de sesión fallaría.
+        minSdk = 26
     }
 
     testOptions {

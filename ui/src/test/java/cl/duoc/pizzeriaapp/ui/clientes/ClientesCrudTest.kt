@@ -70,7 +70,9 @@ class ClientesCrudTest {
     fun solo_se_ofrece_eliminar_a_clientes_sin_pedidos_en_curso() = runTest {
         observar()
         assertTrue(fila(1).puedeEliminar)
+        assertNull(fila(1).motivoNoEliminar)
         assertFalse(fila(2).puedeEliminar)
+        assertEquals("No se puede eliminar: tiene 1 pedido en curso.", fila(2).motivoNoEliminar)
 
         clientes.respuestaEliminar = ResultadoEliminacion.Eliminado("Cliente Ana Pérez eliminado junto con 2 pedidos de su historial.")
         viewModel.eliminar(1)

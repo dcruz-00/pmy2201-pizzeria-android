@@ -101,6 +101,8 @@ private fun FormularioInicio(estado: EstadoAcceso, acciones: AccionesAcceso) {
         TextButton(onClick = acciones.onIrARecuperar, enabled = estado.puedeEnviar, modifier = Modifier.fillMaxWidth()) {
             Text("¿Olvidaste tu contraseña o eres cliente nuevo?")
         }
+        // Los clientes no se registran solos: los registra el local y ellos activan su cuenta.
+        Indicacion("¿Eres cliente? Pide en la pizzería que te registren con tu correo y activa tu cuenta con el enlace de arriba.")
     }
 }
 
@@ -109,7 +111,8 @@ private fun FormularioSolicitud(estado: EstadoAcceso, acciones: AccionesAcceso) 
     Seccion("Recuperar o activar cuenta") {
         Indicacion(
             "Escribe el correo de tu cuenta. Si eres cliente y todavía no tienes contraseña, usa el " +
-                    "correo con que te registraron en la pizzería: así activas tu acceso."
+                    "correo con que te registraron en la pizzería: así activas tu acceso. Si el correo " +
+                    "no está registrado, no llegará ningún código."
         )
         CampoTexto("Correo", estado.formulario.correo, KeyboardType.Email, acciones.onCorreo, error = estado.errores.correo)
         Button(onClick = acciones.onSolicitarCodigo, enabled = estado.puedeEnviar, modifier = Modifier.fillMaxWidth()) {

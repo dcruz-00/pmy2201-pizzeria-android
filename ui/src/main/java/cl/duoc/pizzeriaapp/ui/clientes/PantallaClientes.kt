@@ -173,10 +173,18 @@ private fun TarjetaCliente(
                 TextButton(onClick = { acciones.onAlternarHistorial(fila.id) }) {
                     Text(if (expandido) "Ocultar historial" else "Ver historial")
                 }
-                if (fila.puedeEliminar) {
-                    OutlinedButton(onClick = onEliminar, enabled = habilitado) { Text("Eliminar") }
-                }
+                // Se muestra siempre, deshabilitado y con el motivo si no se puede: así el usuario
+                // sabe por qué, en vez de no encontrar la opción.
+                OutlinedButton(onClick = onEliminar, enabled = habilitado && fila.puedeEliminar) { Text("Eliminar") }
                 Button(onClick = { acciones.onEditar(fila.cliente) }, enabled = habilitado) { Text("Editar") }
+            }
+            fila.motivoNoEliminar?.let { motivo ->
+                Text(
+                    motivo,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.End)
+                )
             }
         }
     }
