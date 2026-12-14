@@ -8,7 +8,10 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
 import cl.duoc.pizzeriaapp.modelo.EstadoPedido
+import cl.duoc.pizzeriaapp.modelo.Tamano
+import cl.duoc.pizzeriaapp.modelo.TipoEntrega
 import java.time.LocalDate
+import java.time.LocalTime
 
 // ===================== Tablas de la base de datos (EFT) =====================
 // Las entidades son solo datos (una fila de cada tabla). Las reglas de negocio siguen en las
@@ -66,6 +69,11 @@ internal data class PedidoEntity(
     val repartidorId: Long? = null,
     val notas: String? = null,
     val pedidosOrigen: List<Int> = emptyList(), // N° de los pedidos combinados (vacío si es original)
+    // EFT: preferencia de entrega. direccionEntrega null = la del cliente; horaProgramada null =
+    // lo antes posible.
+    val tipoEntrega: TipoEntrega = TipoEntrega.DESPACHO,
+    val direccionEntrega: String? = null,
+    val horaProgramada: LocalTime? = null,
     val creadoEn: Long,
     val actualizadoEn: Long
 )
@@ -85,7 +93,8 @@ internal data class LineaPedidoEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val pedidoId: Int,
     val producto: String,
-    val cantidad: Int
+    val cantidad: Int,
+    val tamano: Tamano = Tamano.MEDIANA // EFT
 )
 
 // Stock de cada ingrediente.

@@ -23,7 +23,7 @@ import androidx.sqlite.SQLiteDriver
         CodigoEntity::class,
         SesionEntity::class
     ],
-    version = 2, // 2: usuarios, códigos de recuperación y sesión
+    version = 3, // 2: usuarios, códigos y sesión. 3: tamaño y preferencia de entrega
     exportSchema = false
 )
 @TypeConverters(Convertidores::class)

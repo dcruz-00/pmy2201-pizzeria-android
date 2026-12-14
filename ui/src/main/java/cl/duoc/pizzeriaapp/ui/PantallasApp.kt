@@ -161,11 +161,21 @@ fun AppPedidos(
                 AccionesPedido(
                     onElegirCliente = viewModel::elegirCliente,
                     onElegirProducto = viewModel::elegirProducto,
+                    onElegirTamano = viewModel::elegirTamano,
                     onCantidad = viewModel::cambiarCantidad,
+                    onAgregarLinea = viewModel::agregarLinea,
+                    onQuitarLinea = viewModel::quitarLinea,
+                    onElegirEntrega = viewModel::elegirTipoEntrega,
+                    onDireccion = viewModel::cambiarDireccion,
+                    onHora = viewModel::cambiarHora,
                     onNotas = viewModel::cambiarNotas,
                     onRegistrar = viewModel::registrar,
+                    onBuscar = viewModel::buscar,
+                    onFiltrar = viewModel::filtrarPorEstado,
+                    onOrdenar = viewModel::ordenar,
                     onAvanzar = viewModel::avanzarEstado,
                     onCancelar = viewModel::cancelar,
+                    onEliminar = viewModel::eliminar,
                     onCompartir = onCompartir
                 )
             )

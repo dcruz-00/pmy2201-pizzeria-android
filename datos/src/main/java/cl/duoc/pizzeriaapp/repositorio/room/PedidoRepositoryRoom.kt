@@ -1,11 +1,11 @@
 package cl.duoc.pizzeriaapp.repositorio.room
 
-import cl.duoc.pizzeriaapp.bd.LineaPedidoEntity
 import cl.duoc.pizzeriaapp.bd.MovimientoEntity
 import cl.duoc.pizzeriaapp.bd.PedidoEntity
 import cl.duoc.pizzeriaapp.bd.StockEntity
 import cl.duoc.pizzeriaapp.bd.aEntidad
 import cl.duoc.pizzeriaapp.bd.aModelo
+import cl.duoc.pizzeriaapp.bd.lineasEntidad
 import cl.duoc.pizzeriaapp.datos.Despacho
 import cl.duoc.pizzeriaapp.datos.MAX_PEDIDOS_DIA
 import cl.duoc.pizzeriaapp.inventario.Inventario
@@ -14,11 +14,15 @@ import cl.duoc.pizzeriaapp.modelo.EstadoPedido
 import cl.duoc.pizzeriaapp.modelo.LineaPedido
 import cl.duoc.pizzeriaapp.modelo.Pedido
 import cl.duoc.pizzeriaapp.modelo.PedidoRegistrado
-import cl.duoc.pizzeriaapp.modelo.Producto
+import cl.duoc.pizzeriaapp.modelo.PreferenciaEntrega
+import cl.duoc.pizzeriaapp.modelo.TipoEntrega
+import cl.duoc.pizzeriaapp.modelo.errorHoraProgramada
 import cl.duoc.pizzeriaapp.modelo.instantanea
 import cl.duoc.pizzeriaapp.repositorio.PedidoRepository
 import cl.duoc.pizzeriaapp.repositorio.ResultadoCambioEstado
+import cl.duoc.pizzeriaapp.repositorio.ResultadoEliminacion
 import cl.duoc.pizzeriaapp.repositorio.ResultadoPedido
+import cl.duoc.pizzeriaapp.utilidades.RANGO_LARGO_DIRECCION
 import cl.duoc.pizzeriaapp.utilidades.Resultado
 import cl.duoc.pizzeriaapp.utilidades.intentar
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +43,13 @@ internal class PedidoRepositoryRoom(private val fuente: FuenteDatosRoom) : Pedid
 
     // Mismas reglas que RegistroPedidos (máximo del día, costo válido, ingredientes suficientes),
     // ahora dentro de una transacción: el pedido y el descuento de stock se guardan juntos.
-    override suspend fun registrar(cliente: Cliente, producto: Producto, cantidad: Int, notas: String?): ResultadoPedido =
+    // EFT: varias líneas con tamaño y preferencia de entrega.
+    override suspend fun registrar(
+        cliente: Cliente,
+        lineas: List<LineaPedido>,
+        entrega: PreferenciaEntrega,
+        notas: String?
+    ): ResultadoPedido =
         fuente.transaccion {
             val hoy = fuente.fechaDeHoy()
             // intentar convierte en Resultado.Fallo los rechazos del modelo (require / check).
@@ -51,7 +61,7 @@ internal class PedidoRepositoryRoom(private val fuente: FuenteDatosRoom) : Pedid
                     "Se alcanzó el máximo de $MAX_PEDIDOS_DIA pedidos del día."
                 }
                 // N° provisional: el real lo asigna la base de datos al insertar.
-                Pedido(0, cliente, listOf(LineaPedido(producto, cantidad)), hoy, notas).also { it.calcularTotal() }
+                Pedido(0, cliente, lineas, hoy, notas, entrega = normalizar(entrega)).also { it.calcularTotal() }
             }
             val pedido = when (validado) {
                 is Resultado.Fallo -> return@transaccion ResultadoPedido.Rechazado(validado.mensaje)
@@ -64,9 +74,14 @@ internal class PedidoRepositoryRoom(private val fuente: FuenteDatosRoom) : Pedid
 
             val momento = fuente.ahora()
             val id = bd.pedidos().insertar(
-                PedidoEntity(clienteId = cliente.id, fecha = hoy, notas = pedido.notas, creadoEn = momento, actualizadoEn = momento)
+                PedidoEntity(
+                    clienteId = cliente.id, fecha = hoy, notas = pedido.notas,
+                    tipoEntrega = pedido.entrega.tipo, direccionEntrega = pedido.entrega.direccion,
+                    horaProgramada = pedido.entrega.horaProgramada,
+                    creadoEn = momento, actualizadoEn = momento
+                )
             ).toInt()
-            bd.pedidos().insertarLineas(pedido.lineas.map { LineaPedidoEntity(pedidoId = id, producto = it.producto.nombre, cantidad = it.cantidad) })
+            bd.pedidos().insertarLineas(pedido.lineasEntidad(id))
 
             // Ya se verificó que alcanza: prepararLote descuenta y deja el movimiento en el historial.
             inventario.prepararLote(pedido.lineas, "Pedido N° $id")
@@ -74,8 +89,22 @@ internal class PedidoRepositoryRoom(private val fuente: FuenteDatosRoom) : Pedid
             val movimiento = inventario.historial.last()
             bd.inventario().insertarMovimiento(MovimientoEntity(descripcion = movimiento.descripcion, cambios = movimiento.cambios, momento = momento))
 
-            ResultadoPedido.Registrado(Pedido(id, pedido.cliente, pedido.lineas, hoy, pedido.notas).instantanea())
+            ResultadoPedido.Registrado(Pedido(id, pedido.cliente, pedido.lineas, hoy, pedido.notas, entrega = pedido.entrega).instantanea())
         }
+
+    // Valida la preferencia de entrega (lanza IllegalArgumentException, que intentar convierte en
+    // Rechazado) y la deja lista para guardar: sin espacios sobrantes, y sin dirección si se retira.
+    private fun normalizar(entrega: PreferenciaEntrega): PreferenciaEntrega {
+        entrega.horaProgramada?.let { hora ->
+            errorHoraProgramada(hora, fuente.horaActual())?.let { throw IllegalArgumentException(it) }
+        }
+        if (entrega.tipo == TipoEntrega.RETIRO) return entrega.copy(direccion = null)
+        val direccion = entrega.direccion?.trim()?.ifEmpty { null }
+        require(direccion == null || direccion.length in RANGO_LARGO_DIRECCION) {
+            "Dirección de entrega: entre ${RANGO_LARGO_DIRECCION.first} y ${RANGO_LARGO_DIRECCION.last} caracteres."
+        }
+        return entrega.copy(direccion = direccion)
+    }
 
     // Despacho decide el estado siguiente y asigna o libera al repartidor. Devuelve solo un
     // mensaje, así que se compara el estado antes y después para saber si el cambio se hizo.
@@ -97,6 +126,20 @@ internal class PedidoRepositoryRoom(private val fuente: FuenteDatosRoom) : Pedid
                 repartidores.filter { it.disponible != disponiblesAntes.getValue(it) }.map { it.aEntidad() }
             )
             ResultadoCambioEstado.Actualizado(pedido.instantanea(), mensaje)
+        }
+
+    override suspend fun eliminar(id: Int): ResultadoEliminacion =
+        fuente.transaccion {
+            val fila = bd.pedidos().buscar(id)
+                ?: return@transaccion ResultadoEliminacion.Rechazado("No existe el pedido N° $id.")
+            if (!fila.pedido.estado.esFinal) {
+                return@transaccion ResultadoEliminacion.Rechazado(
+                    "El pedido N° $id está ${fila.pedido.estado.etiqueta.lowercase()}: solo se eliminan pedidos " +
+                            "entregados o cancelados. Si ya no va, cancélalo primero."
+                )
+            }
+            bd.pedidos().eliminar(id)
+            ResultadoEliminacion.Eliminado("El pedido N° $id fue eliminado.")
         }
 
     // Los ingredientes no vuelven al inventario (se asume que ya se usaron), igual que antes.

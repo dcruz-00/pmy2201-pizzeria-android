@@ -13,6 +13,6 @@ fun nuevoContenedor(): ContenedorDatos =
     ContenedorDatos(
         ContextWrapper(null),
         enMemoria = true,
-        hoy = { LocalDate.of(2026, 11, 15) },
+        hoy = { LocalDate.of(2026, 12, 15) },
         driver = BundledSQLiteDriver()
     )

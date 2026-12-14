@@ -6,12 +6,12 @@ import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import cl.duoc.pizzeriaapp.bd.BaseDatosPizzeria
 import cl.duoc.pizzeriaapp.bd.ClienteEntity
-import cl.duoc.pizzeriaapp.bd.LineaPedidoEntity
 import cl.duoc.pizzeriaapp.bd.MovimientoEntity
 import cl.duoc.pizzeriaapp.bd.PedidoEntity
 import cl.duoc.pizzeriaapp.bd.StockEntity
 import cl.duoc.pizzeriaapp.bd.UsuarioEntity
 import cl.duoc.pizzeriaapp.bd.aEntidad
+import cl.duoc.pizzeriaapp.bd.lineasEntidad
 import cl.duoc.pizzeriaapp.datos.CUENTA_CLIENTE
 import cl.duoc.pizzeriaapp.datos.CUENTA_PERSONAL
 import cl.duoc.pizzeriaapp.datos.RegistroClientes
@@ -28,7 +28,10 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 
 // Acceso a la base de datos compartido por los repositorios (EFT; reemplaza a FuenteDatosLocal).
 // - transaccion: todo lo que hace una operación (por ejemplo, guardar el pedido y descontar el
@@ -47,6 +50,9 @@ internal class FuenteDatosRoom(
 
     fun fechaDeHoy(): LocalDate = hoy()
     fun ahora(): Long = reloj()
+
+    // Hora del día según el reloj (EFT: para validar la hora programada de una entrega).
+    fun horaActual(): LocalTime = Instant.ofEpochMilli(reloj()).atZone(ZoneId.systemDefault()).toLocalTime()
 
     fun <T> observar(consulta: () -> Flow<T>): Flow<T> = flow {
         asegurarDatos()
@@ -126,13 +132,14 @@ internal class FuenteDatosRoom(
                     estado = pedido.estado,
                     notas = pedido.notas,
                     pedidosOrigen = pedido.pedidosOrigen,
+                    tipoEntrega = pedido.entrega.tipo,
+                    direccionEntrega = pedido.entrega.direccion,
+                    horaProgramada = pedido.entrega.horaProgramada,
                     creadoEn = momento,
                     actualizadoEn = momento
                 )
             )
-            bd.pedidos().insertarLineas(
-                pedido.lineas.map { LineaPedidoEntity(pedidoId = pedido.id, producto = it.producto.nombre, cantidad = it.cantidad) }
-            )
+            bd.pedidos().insertarLineas(pedido.lineasEntidad(pedido.id))
         }
 
         bd.inventario().insertarStock(inventario.stockActual().map { (ingrediente, cantidad) -> StockEntity(ingrediente, cantidad) })

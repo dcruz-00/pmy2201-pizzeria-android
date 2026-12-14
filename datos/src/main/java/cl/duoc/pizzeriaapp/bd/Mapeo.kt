@@ -4,6 +4,7 @@ import cl.duoc.pizzeriaapp.modelo.Catalogo
 import cl.duoc.pizzeriaapp.modelo.Cliente
 import cl.duoc.pizzeriaapp.modelo.LineaPedido
 import cl.duoc.pizzeriaapp.modelo.Pedido
+import cl.duoc.pizzeriaapp.modelo.PreferenciaEntrega
 import cl.duoc.pizzeriaapp.modelo.Repartidor
 import cl.duoc.pizzeriaapp.modelo.RepartidorRegistrado
 
@@ -37,10 +38,15 @@ internal fun PedidoCompleto.aModelo(
         val producto = checkNotNull(catalogo.buscar(linea.producto)) {
             "El producto '${linea.producto}' del pedido N° ${pedido.id} ya no está en el catálogo."
         }
-        LineaPedido(producto, linea.cantidad)
+        LineaPedido(producto, linea.cantidad, linea.tamano)
     }
-    val modelo = Pedido(pedido.id, cliente.aModelo(), lineasModelo, pedido.fecha, pedido.notas, pedido.pedidosOrigen)
+    val entrega = PreferenciaEntrega(pedido.tipoEntrega, pedido.direccionEntrega, pedido.horaProgramada)
+    val modelo = Pedido(pedido.id, cliente.aModelo(), lineasModelo, pedido.fecha, pedido.notas, pedido.pedidosOrigen, entrega)
     val repartidor = repartidor?.let { fila -> repartidores?.get(fila.id) ?: fila.aModelo() }
     modelo.restaurar(pedido.estado, repartidor)
     return modelo
 }
+
+// Filas de las líneas de un pedido (EFT: con su tamaño).
+internal fun Pedido.lineasEntidad(idPedido: Int): List<LineaPedidoEntity> =
+    lineas.map { LineaPedidoEntity(pedidoId = idPedido, producto = it.producto.nombre, cantidad = it.cantidad, tamano = it.tamano) }

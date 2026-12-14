@@ -27,7 +27,7 @@ object FilasPedidos {
         pedido.totales.total,
         pedido.estado.name,
         pedido.repartidor,
-        pedido.fecha.toString() // ISO: 2026-11-15
+        pedido.fecha.toString() // ISO: 2026-12-15
     )
 
     // Fila CSV con separador ";" (el que usa Excel en configuración regional chilena).

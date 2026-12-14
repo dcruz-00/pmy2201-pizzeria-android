@@ -62,6 +62,10 @@ internal interface PedidoDao {
     @Insert
     suspend fun insertarLineas(lineas: List<LineaPedidoEntity>)
 
+    // EFT: las líneas se borran solas (ForeignKey CASCADE).
+    @Query("DELETE FROM pedidos WHERE id = :id")
+    suspend fun eliminar(id: Int)
+
     @Query("UPDATE pedidos SET estado = :estado, repartidorId = :repartidorId, actualizadoEn = :momento WHERE id = :id")
     suspend fun actualizarEstado(id: Int, estado: EstadoPedido, repartidorId: Long?, momento: Long)
 }

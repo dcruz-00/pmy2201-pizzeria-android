@@ -20,16 +20,16 @@ class PedidoTest {
     private val pepperoni = Pizza("Pepperoni", 10000, mapOf("masa" to 1))
     private val primavera = PizzaTemporada("Primavera", 10000, mapOf("masa" to 1))
 
-    private val enPromocion = LocalDate.of(2026, 11, 15)
-    private val fueraDePromocion = LocalDate.of(2026, 12, 1)
+    private val enPromocion = LocalDate.of(2026, 12, 15)
+    private val fueraDePromocion = LocalDate.of(2027, 3, 1)
 
     @Test
     fun promocion_solo_aplica_dentro_del_periodo() {
         val lineas = listOf(LineaPedido(primavera, 1))
         assertEquals(2000, calcularTotalPedido(lineas, enPromocion).descuentoPromocion)       // 20 %
         assertEquals(0, calcularTotalPedido(lineas, fueraDePromocion).descuentoPromocion)
-        assertEquals(0, calcularTotalPedido(lineas, LocalDate.of(2026, 10, 31)).descuentoPromocion) // día antes
-        assertEquals(2000, calcularTotalPedido(lineas, LocalDate.of(2026, 11, 30)).descuentoPromocion) // último día
+        assertEquals(0, calcularTotalPedido(lineas, LocalDate.of(2026, 11, 30)).descuentoPromocion) // día antes
+        assertEquals(2000, calcularTotalPedido(lineas, LocalDate.of(2027, 2, 28)).descuentoPromocion) // último día
     }
 
     @Test

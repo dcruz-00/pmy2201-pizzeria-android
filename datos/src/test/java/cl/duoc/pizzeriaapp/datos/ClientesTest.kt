@@ -9,7 +9,7 @@ import java.time.LocalDate
 
 class ClientesTest {
 
-    private val fecha = LocalDate.of(2026, 11, 15)
+    private val fecha = LocalDate.of(2026, 12, 15)
 
     @Test
     fun cliente_valido_se_registra_con_datos_normalizados() {

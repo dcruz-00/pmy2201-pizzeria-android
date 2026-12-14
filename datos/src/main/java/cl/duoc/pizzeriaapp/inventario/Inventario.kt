@@ -25,8 +25,9 @@ class Inventario(stockInicial: Map<String, Int>) {
     fun calcularNecesarios(lineas: List<LineaPedido>): Map<String, Int> {
         val necesarios = mutableMapOf<String, Int>()
         for (linea in lineas) {
-            for ((ingrediente, porUnidad) in linea.producto.ingredientes) {
-                necesarios[ingrediente] = (necesarios[ingrediente] ?: 0) + porUnidad * linea.cantidad
+            // EFT: la línea calcula su consumo según el tamaño (una familiar usa más).
+            for ((ingrediente, unidades) in linea.ingredientesConsumidos) {
+                necesarios[ingrediente] = (necesarios[ingrediente] ?: 0) + unidades
             }
         }
         return necesarios

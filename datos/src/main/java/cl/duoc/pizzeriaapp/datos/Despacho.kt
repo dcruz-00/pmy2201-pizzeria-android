@@ -3,6 +3,7 @@ package cl.duoc.pizzeriaapp.datos
 import cl.duoc.pizzeriaapp.modelo.EstadoPedido
 import cl.duoc.pizzeriaapp.modelo.Pedido
 import cl.duoc.pizzeriaapp.modelo.Repartidor
+import cl.duoc.pizzeriaapp.modelo.TipoEntrega
 
 // Responsabilidad única: el ciclo de entrega de un pedido (lógica de las semanas 1 a 3).
 // Desde la semana 8 lo usan la pantalla de pedidos y el servicio de seguimiento.
@@ -21,6 +22,11 @@ class Despacho(val repartidores: List<Repartidor>) {
                 pedido.cliente.notificar("Tu pedido N° $id está listo.")
             }
             EstadoPedido.LISTO -> {
+                // EFT: si el cliente retira en el local, no se asigna repartidor.
+                if (pedido.entrega.tipo == TipoEntrega.RETIRO) {
+                    pedido.cambiarEstado(EstadoPedido.ENTREGADO)
+                    return pedido.cliente.notificar("Tu pedido N° $id fue retirado en el local. ¡Buen provecho!")
+                }
                 val repartidor = asignarRepartidor()
                     ?: return "No hay repartidores disponibles. El pedido N° $id sigue en estado Listo."
                 repartidor.entregarPedido(pedido)

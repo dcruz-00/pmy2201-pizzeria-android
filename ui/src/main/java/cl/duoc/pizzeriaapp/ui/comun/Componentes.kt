@@ -14,6 +14,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -120,6 +123,30 @@ internal fun CampoContrasena(
         },
         modifier = modifier.fillMaxWidth()
     )
+}
+
+// Fila de chips para elegir una opción (EFT). LazyRow: se desplaza de lado si no caben, y
+// solo dibuja los visibles. clave identifica cada chip (sirve para conservar su estado).
+@Composable
+internal fun <T> SelectorChips(
+    opciones: List<T>,
+    seleccionado: (T) -> Boolean,
+    etiqueta: (T) -> String,
+    onElegir: (T) -> Unit,
+    clave: (T) -> Any,
+    modifier: Modifier = Modifier,
+    habilitado: Boolean = true
+) {
+    LazyRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(opciones, key = clave) { opcion ->
+            FilterChip(
+                selected = seleccionado(opcion),
+                onClick = { onElegir(opcion) },
+                label = { Text(etiqueta(opcion)) },
+                enabled = habilitado
+            )
+        }
+    }
 }
 
 @Composable

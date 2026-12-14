@@ -83,7 +83,7 @@ class PedidosActivityTest {
             confirmar.assertIsNotEnabled()
 
             compose.onNodeWithText("Cantidad").performTextReplacement("2")
-            compose.esperarTexto("Máximo 10 unidades por pedido.") // vuelve la ayuda
+            compose.esperarTexto("Máximo 10.") // vuelve la ayuda
             confirmar.assertIsEnabled()
         }
     }

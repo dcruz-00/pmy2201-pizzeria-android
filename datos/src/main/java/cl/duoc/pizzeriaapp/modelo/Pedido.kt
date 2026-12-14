@@ -5,7 +5,10 @@ import cl.duoc.pizzeriaapp.promociones.estaEnPeriodoPromocion
 import cl.duoc.pizzeriaapp.promociones.promocion
 import cl.duoc.pizzeriaapp.utilidades.formatearCLP
 import cl.duoc.pizzeriaapp.utilidades.formatearFecha
+import cl.duoc.pizzeriaapp.utilidades.formatearHora
 import java.time.LocalDate
+import java.time.LocalTime
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 // ===================== Constantes de negocio =====================
@@ -35,16 +38,68 @@ enum class EstadoPedido(val etiqueta: String) {
     val sePuedeCancelar: Boolean get() = this == EN_PREPARACION || this == LISTO
 }
 
-// Una línea del pedido: un producto y cuántas unidades se piden de él.
-class LineaPedido(val producto: Producto, val cantidad: Int) {
+// ===================== Tamaño (EFT) =====================
+// El precio del catálogo es el de la pizza mediana; los otros tamaños lo multiplican por un
+// factor, igual que los ingredientes que consumen. Solo las pizzas tienen tamaño (los combos
+// traen una pizza mediana).
+enum class Tamano(val etiqueta: String, val factor: Double) {
+    INDIVIDUAL("Individual", 0.75),
+    MEDIANA("Mediana", 1.0),
+    FAMILIAR("Familiar", 1.5)
+}
+
+fun Producto.admiteTamano(): Boolean = this is Pizza
+
+// ===================== Preferencia de entrega (EFT) =====================
+enum class TipoEntrega(val etiqueta: String) {
+    DESPACHO("Despacho a domicilio"),
+    RETIRO("Retiro en el local")
+}
+
+// direccion: null = la del cliente. horaProgramada: null = lo antes posible.
+data class PreferenciaEntrega(
+    val tipo: TipoEntrega = TipoEntrega.DESPACHO,
+    val direccion: String? = null,
+    val horaProgramada: LocalTime? = null
+)
+
+// Horario en que se puede programar una entrega y anticipación mínima.
+val HORA_APERTURA: LocalTime = LocalTime.of(12, 0)
+val HORA_CIERRE: LocalTime = LocalTime.of(23, 0)
+const val MINUTOS_ANTICIPACION = 30L
+
+// Error de una hora programada para hoy (null = válida). ahora: hora actual del teléfono.
+fun errorHoraProgramada(hora: LocalTime, ahora: LocalTime): String? = when {
+    hora < HORA_APERTURA || hora > HORA_CIERRE ->
+        "La hora debe estar entre ${formatearHora(HORA_APERTURA)} y ${formatearHora(HORA_CIERRE)}."
+    ahora > HORA_CIERRE.minusMinutes(MINUTOS_ANTICIPACION) || hora < ahora.plusMinutes(MINUTOS_ANTICIPACION) ->
+        "Programa la entrega con al menos $MINUTOS_ANTICIPACION minutos de anticipación."
+    else -> null
+}
+
+// Una línea del pedido: un producto, cuántas unidades y (EFT) el tamaño si es pizza.
+class LineaPedido(val producto: Producto, val cantidad: Int, val tamano: Tamano = Tamano.MEDIANA) {
     init {
         require(cantidad in RANGO_UNIDADES) {
             "La cantidad debe estar entre ${RANGO_UNIDADES.first} y ${RANGO_UNIDADES.last} (se recibió $cantidad)."
         }
+        require(tamano == Tamano.MEDIANA || producto.admiteTamano()) {
+            "Solo las pizzas tienen tamaño ('${producto.nombre}' no)."
+        }
     }
 
-    val subtotal: Int get() = producto.precio * cantidad
+    val precioUnitario: Int get() = (producto.precio * tamano.factor).roundToInt()
+    val subtotal: Int get() = precioUnitario * cantidad
     val pizzas: Int get() = producto.pizzasIncluidas * cantidad
+
+    // Ingredientes que consume la línea completa. Se redondea hacia arriba: una pizza
+    // individual con 1 unidad de queso igual usa 1 (no hay medias unidades en el inventario).
+    val ingredientesConsumidos: Map<String, Int>
+        get() = producto.ingredientes.mapValues { (_, porUnidad) -> ceil(porUnidad * tamano.factor).toInt() * cantidad }
+
+    // "Pepperoni familiar" o "Coca-Cola 1,5 L".
+    val descripcion: String
+        get() = if (producto.admiteTamano()) "${producto.nombre} ${tamano.etiqueta.lowercase()}" else producto.nombre
 }
 
 // ===================== Totales =====================
@@ -89,7 +144,8 @@ class Pedido(
     val lineas: List<LineaPedido>,
     val fecha: LocalDate,
     val notas: String?, // opcional
-    val pedidosOrigen: List<Int> = emptyList() // N° de los pedidos que se combinaron (vacío si es original)
+    val pedidosOrigen: List<Int> = emptyList(), // N° de los pedidos que se combinaron (vacío si es original)
+    val entrega: PreferenciaEntrega = PreferenciaEntrega() // EFT
 ) {
     var estado: EstadoPedido = EstadoPedido.EN_PREPARACION
         private set
@@ -102,6 +158,10 @@ class Pedido(
             "El pedido debe tener entre ${RANGO_UNIDADES.first} y ${RANGO_UNIDADES.last} unidades (tiene $totalUnidades)."
         }
     }
+
+    // Dirección a la que se despacha (null si el cliente retira en el local).
+    val direccionEntrega: String?
+        get() = if (entrega.tipo == TipoEntrega.RETIRO) null else entrega.direccion ?: cliente.direccion
 
     val totalUnidades: Int get() = lineas.sumOf { it.cantidad }
     val cantidadPizzas: Int get() = lineas.sumOf { it.pizzas }
@@ -128,16 +188,18 @@ class Pedido(
             "Solo se pueden combinar pedidos que estén en preparación."
         }
 
+        // EFT: se agrupa por producto y tamaño (una pizza mediana y una familiar son líneas distintas).
         val lineasCombinadas = (lineas + otro.lineas)
-            .groupBy { it.producto }
-            .map { (producto, lineasDelProducto) -> // desestructuración de Map.Entry
-                LineaPedido(producto, lineasDelProducto.sumOf { it.cantidad })
+            .groupBy { it.producto to it.tamano }
+            .map { (clave, lineasDelProducto) -> // desestructuración de Map.Entry
+                val (producto, tamano) = clave
+                LineaPedido(producto, lineasDelProducto.sumOf { it.cantidad }, tamano)
             }
         val notasCombinadas = listOfNotNull(notas, otro.notas).joinToString(" | ").ifEmpty { null }
         val origen = (if (esCombinado) pedidosOrigen else listOf(id)) +
                 (if (otro.esCombinado) otro.pedidosOrigen else listOf(otro.id))
 
-        return Pedido(id, cliente, lineasCombinadas, fecha, notasCombinadas, origen)
+        return Pedido(id, cliente, lineasCombinadas, fecha, notasCombinadas, origen, entrega) // entrega del primero
     }
 
     // ===================== Desestructuración =====================
@@ -158,7 +220,8 @@ class Pedido(
         val permitido = when {
             nuevo == EstadoPedido.CANCELADO -> estado.sePuedeCancelar
             estado == EstadoPedido.EN_PREPARACION -> nuevo == EstadoPedido.LISTO
-            estado == EstadoPedido.LISTO -> nuevo == EstadoPedido.EN_CAMINO
+            // EFT: si el cliente retira en el local, de Listo pasa directo a Entregado.
+            estado == EstadoPedido.LISTO -> nuevo == siguienteDeListo
             estado == EstadoPedido.EN_CAMINO -> nuevo == EstadoPedido.ENTREGADO
             else -> false // ENTREGADO y CANCELADO son estados finales
         }
@@ -174,6 +237,9 @@ class Pedido(
         repartidor = repartidorAsignado
     }
 
+    val siguienteDeListo: EstadoPedido
+        get() = if (entrega.tipo == TipoEntrega.RETIRO) EstadoPedido.ENTREGADO else EstadoPedido.EN_CAMINO
+
     fun estaCompletado(): Boolean = estado == EstadoPedido.ENTREGADO
 
     fun generarResumen(): String {
@@ -181,7 +247,7 @@ class Pedido(
         val (nombreCliente, correoCliente, telefonoCliente) = cliente // desestructuración de Cliente
         val detalleProductos = lineas.joinToString("\n") { linea ->
             val marca = if (linea.producto.esPromocionable()) " ★" else ""
-            "  ${linea.cantidad} x ${linea.producto.nombre} = ${formatearCLP(linea.subtotal)}$marca"
+            "  ${linea.cantidad} x ${linea.descripcion} = ${formatearCLP(linea.subtotal)}$marca"
         }
         val estadoPromocion = if (estaEnPeriodoPromocion(fecha)) "vigente" else "no vigente"
         return """

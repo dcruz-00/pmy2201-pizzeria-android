@@ -2,6 +2,7 @@ package cl.duoc.pizzeriaapp.utilidades
 
 import java.time.DateTimeException
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -35,6 +36,9 @@ private val REGEX_FECHA = Regex("(\\d{2})[-/](\\d{2})[-/](\\d{4})")
 
 private val REGEX_ESPACIOS = Regex("\\s+")
 
+// Hora "H:MM" o "HH:MM" (EFT).
+private val REGEX_HORA = Regex("(\\d{1,2}):(\\d{2})")
+
 private val FORMATO_FECHA: DateTimeFormatter = DateTimeFormatter.ofPattern("dd-MM-yyyy")
 
 // Un pedido puede ser para hoy o programarse hasta 30 días después.
@@ -45,6 +49,18 @@ const val DIAS_MAX_PROGRAMACION = 30L
 fun formatearCLP(monto: Int): String = "$" + String.format(LOCALE_CL, "%,d", monto)
 
 fun formatearFecha(fecha: LocalDate): String = fecha.format(FORMATO_FECHA)
+
+// "09:05" (EFT: hora programada de entrega). Formato de 24 horas, como se usa en Chile.
+fun formatearHora(hora: LocalTime): String = "%02d:%02d".format(hora.hour, hora.minute)
+
+// "20:30" -> LocalTime; null si no tiene el formato HH:MM o no es una hora válida.
+fun leerHora(texto: String): LocalTime? {
+    val partes = REGEX_HORA.matchEntire(texto.trim())?.destructured ?: return null
+    val (horas, minutos) = partes
+    val h = horas.toInt()
+    val m = minutos.toInt()
+    return if (h in 0..23 && m in 0..59) LocalTime.of(h, m) else null
+}
 
 // "  Ana   Pérez " -> "Ana Pérez"
 fun normalizarNombre(nombre: String): String = nombre.trim().replace(REGEX_ESPACIOS, " ")

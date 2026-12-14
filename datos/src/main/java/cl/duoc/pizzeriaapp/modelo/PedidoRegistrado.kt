@@ -14,13 +14,18 @@ data class PedidoRegistrado(
     val pedidosOrigen: List<Int>,
     val estado: EstadoPedido,
     val totales: Totales,
-    val repartidor: String? // nombre del repartidor asignado, o null
+    val repartidor: String?, // nombre del repartidor asignado, o null
+    val entrega: PreferenciaEntrega = PreferenciaEntrega(),  // EFT
+    val direccionEntrega: String? = cliente.direccion        // null = retiro en el local
 ) {
     val esCombinado: Boolean get() = pedidosOrigen.isNotEmpty()
 }
 
 fun Pedido.instantanea(): PedidoRegistrado =
-    PedidoRegistrado(id, cliente, lineas, fecha, notas, pedidosOrigen, estado, calcularTotal(), repartidor?.nombre)
+    PedidoRegistrado(
+        id, cliente, lineas, fecha, notas, pedidosOrigen, estado, calcularTotal(), repartidor?.nombre,
+        entrega, direccionEntrega
+    )
 
 // Copia inmutable de un Repartidor, con el pedido que lleva en este momento (si lleva uno).
 data class RepartidorRegistrado(

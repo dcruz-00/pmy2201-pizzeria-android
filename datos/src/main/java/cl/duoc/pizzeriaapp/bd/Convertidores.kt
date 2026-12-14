@@ -2,6 +2,7 @@ package cl.duoc.pizzeriaapp.bd
 
 import androidx.room.TypeConverter
 import java.time.LocalDate
+import java.time.LocalTime
 
 // SQLite solo guarda números, texto y bytes. Estos conversores le dicen a Room cómo guardar
 // los tipos de Kotlin que no son de SQLite. Los enum (EstadoPedido) Room los guarda solo,
@@ -14,6 +15,13 @@ internal class Convertidores {
 
     @TypeConverter
     fun aFecha(dias: Long?): LocalDate? = dias?.let { LocalDate.ofEpochDay(it) }
+
+    // LocalTime <-> segundos desde la medianoche (EFT: hora programada de entrega).
+    @TypeConverter
+    fun desdeHora(hora: LocalTime?): Int? = hora?.toSecondOfDay()
+
+    @TypeConverter
+    fun aHora(segundos: Int?): LocalTime? = segundos?.let { LocalTime.ofSecondOfDay(it.toLong()) }
 
     // List<Int> <-> "1001,1002".
     @TypeConverter

@@ -3,7 +3,9 @@ package cl.duoc.pizzeriaapp.ui
 import cl.duoc.pizzeriaapp.datos.ResultadoCliente
 import cl.duoc.pizzeriaapp.datos.ResumenPizzeria
 import cl.duoc.pizzeriaapp.modelo.Cliente
+import cl.duoc.pizzeriaapp.modelo.LineaPedido
 import cl.duoc.pizzeriaapp.modelo.PedidoRegistrado
+import cl.duoc.pizzeriaapp.modelo.PreferenciaEntrega
 import cl.duoc.pizzeriaapp.modelo.Producto
 import cl.duoc.pizzeriaapp.modelo.RepartidorRegistrado
 import cl.duoc.pizzeriaapp.modelo.UsuarioSesion
@@ -14,6 +16,7 @@ import cl.duoc.pizzeriaapp.repositorio.PedidoRepository
 import cl.duoc.pizzeriaapp.repositorio.ProductoRepository
 import cl.duoc.pizzeriaapp.repositorio.RepartidorRepository
 import cl.duoc.pizzeriaapp.repositorio.ResultadoCambioEstado
+import cl.duoc.pizzeriaapp.repositorio.ResultadoEliminacion
 import cl.duoc.pizzeriaapp.repositorio.ResultadoLogin
 import cl.duoc.pizzeriaapp.repositorio.ResultadoRestablecer
 import cl.duoc.pizzeriaapp.repositorio.ResultadoSolicitudCodigo
@@ -46,12 +49,28 @@ class PedidoRepositoryFalso : PedidoRepository {
     val llamadas = mutableListOf<Triple<Cliente, Producto, Int>>()
     val notasRecibidas = mutableListOf<String?>()
     var respuestaCambio: ResultadoCambioEstado = ResultadoCambioEstado.Rechazado("sin configurar")
-    val cambiosPedidos = mutableListOf<Pair<String, Int>>() // ("avanzar" o "cancelar", N° de pedido)
+    val cambiosPedidos = mutableListOf<Pair<String, Int>>() // ("avanzar", "cancelar" o "eliminar", N° de pedido)
+    val lineasRecibidas = mutableListOf<List<LineaPedido>>()   // EFT
+    val entregasRecibidas = mutableListOf<PreferenciaEntrega>() // EFT
+    var respuestaEliminar: ResultadoEliminacion = ResultadoEliminacion.Rechazado("sin configurar")
 
-    override suspend fun registrar(cliente: Cliente, producto: Producto, cantidad: Int, notas: String?): ResultadoPedido {
-        llamadas.add(Triple(cliente, producto, cantidad))
+    // llamadas guarda la primera línea (cliente, producto, cantidad), como en las semanas anteriores.
+    override suspend fun registrar(
+        cliente: Cliente,
+        lineas: List<LineaPedido>,
+        entrega: PreferenciaEntrega,
+        notas: String?
+    ): ResultadoPedido {
+        llamadas.add(Triple(cliente, lineas.first().producto, lineas.first().cantidad))
+        lineasRecibidas.add(lineas)
+        entregasRecibidas.add(entrega)
         notasRecibidas.add(notas)
         return respuesta
+    }
+
+    override suspend fun eliminar(id: Int): ResultadoEliminacion {
+        cambiosPedidos.add("eliminar" to id)
+        return respuestaEliminar
     }
 
     override suspend fun avanzarEstado(id: Int): ResultadoCambioEstado {

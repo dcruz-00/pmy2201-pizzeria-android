@@ -19,8 +19,11 @@ val RANGO_PORCENTAJE_PROMOCION = 1..50
 // ===================== Período de promoción (rango de fechas) =====================
 // LocalDate es Comparable, por eso inicio..fin crea un rango cerrado
 // y se puede preguntar "fecha in PERIODO_PROMOCION".
-val INICIO_PROMOCION: LocalDate = LocalDate.of(2026, 11, 1)
-val FIN_PROMOCION: LocalDate = LocalDate.of(2026, 11, 30)
+// EFT: temporada de verano (antes era noviembre 2026), para que la promoción esté vigente
+// cuando se use y evalúe la app.
+const val NOMBRE_PROMOCION = "Temporada de verano"
+val INICIO_PROMOCION: LocalDate = LocalDate.of(2026, 12, 1)
+val FIN_PROMOCION: LocalDate = LocalDate.of(2027, 2, 28)
 val PERIODO_PROMOCION: ClosedRange<LocalDate> = INICIO_PROMOCION..FIN_PROMOCION
 
 fun estaEnPeriodoPromocion(fecha: LocalDate): Boolean = fecha in PERIODO_PROMOCION
