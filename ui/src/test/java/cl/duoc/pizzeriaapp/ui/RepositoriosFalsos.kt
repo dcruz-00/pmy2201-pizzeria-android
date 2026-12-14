@@ -22,24 +22,66 @@ import cl.duoc.pizzeriaapp.repositorio.ResultadoRestablecer
 import cl.duoc.pizzeriaapp.repositorio.ResultadoSolicitudCodigo
 import cl.duoc.pizzeriaapp.repositorio.ResultadoPedido
 import cl.duoc.pizzeriaapp.repositorio.ResumenRepository
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 
 // Repositorios falsos para probar cada ViewModel aislado de la capa de datos. Son posibles
 // porque los ViewModels dependen de interfaces: aquí se controla qué responde cada repositorio
 // y se registra con qué datos lo llamaron.
 
 class ClienteRepositoryFalso(iniciales: List<Cliente> = emptyList()) : ClienteRepository {
-    override val clientes = MutableStateFlow(iniciales)
+    // EFT: un número de versión junto a la lista. Cliente.equals compara solo nombre y correo, así
+    // que un StateFlow con la lista sola no emitiría al editar la dirección (la lista "nueva" sería
+    // igual a la anterior). Room no tiene este problema: emite en cada cambio de la tabla.
+    private val datos = MutableStateFlow(0 to iniciales)
+    override val clientes: Flow<List<Cliente>> = datos.map { it.second }
+    private var lista: List<Cliente>
+        get() = datos.value.second
+        set(nueva) { datos.value = (datos.value.first + 1) to nueva }
     var respuesta: (Cliente) -> ResultadoCliente = { ResultadoCliente.Registrado(it) }
     var antesDeResponder: suspend () -> Unit = {} // permite "congelar" la operación
     val llamadas = mutableListOf<List<String>>()
 
-    override suspend fun registrar(nombre: String, telefono: String, correo: String, direccion: String): ResultadoCliente {
+    val preferenciasRecibidas = mutableListOf<String>() // EFT
+    var respuestaEliminar: ResultadoEliminacion = ResultadoEliminacion.Rechazado("sin configurar")
+    val cambios = mutableListOf<String>() // EFT: "actualizar:<id>" o "eliminar:<id>"
+
+    override suspend fun registrar(
+        nombre: String,
+        telefono: String,
+        correo: String,
+        direccion: String,
+        preferencias: String
+    ): ResultadoCliente {
         llamadas.add(listOf(nombre, telefono, correo, direccion))
+        preferenciasRecibidas.add(preferencias)
         antesDeResponder()
-        val resultado = respuesta(Cliente(nombre, telefono, correo, direccion))
-        if (resultado is ResultadoCliente.Registrado) clientes.value = clientes.value + resultado.cliente
+        val resultado = respuesta(Cliente(nombre, telefono, correo, direccion, preferencias))
+        if (resultado is ResultadoCliente.Registrado) lista = lista + resultado.cliente
         return resultado
+    }
+
+    override suspend fun actualizar(
+        id: Long,
+        nombre: String,
+        telefono: String,
+        correo: String,
+        direccion: String,
+        preferencias: String
+    ): ResultadoCliente {
+        cambios.add("actualizar:$id")
+        llamadas.add(listOf(nombre, telefono, correo, direccion))
+        preferenciasRecibidas.add(preferencias)
+        val actualizado = Cliente(nombre, telefono, correo, direccion, preferencias, id)
+        lista = lista.map { if (it.id == id) actualizado else it }
+        return ResultadoCliente.Actualizado(actualizado)
+    }
+
+    override suspend fun eliminar(id: Long): ResultadoEliminacion {
+        cambios.add("eliminar:$id")
+        if (respuestaEliminar is ResultadoEliminacion.Eliminado) lista = lista.filter { it.id != id }
+        return respuestaEliminar
     }
 }
 

@@ -49,7 +49,7 @@ class ClientesViewModelTest {
     @Test
     fun muestra_los_clientes_mas_recientes_primero() = runTest {
         observar()
-        assertEquals(listOf(luis, ana), estado.clientes)
+        assertEquals(listOf(luis, ana), estado.clientes.map { it.cliente })
     }
 
     @Test

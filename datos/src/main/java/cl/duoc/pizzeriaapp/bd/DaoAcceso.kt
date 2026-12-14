@@ -13,6 +13,9 @@ internal interface UsuarioDao {
     @Query("SELECT * FROM usuarios WHERE correo = :correo") // NOCASE: ignora mayúsculas
     suspend fun buscarPorCorreo(correo: String): UsuarioEntity?
 
+    @Query("SELECT * FROM usuarios WHERE clienteId = :clienteId")
+    suspend fun buscarPorCliente(clienteId: Long): UsuarioEntity?
+
     @Insert
     suspend fun insertar(usuario: UsuarioEntity): Long
 

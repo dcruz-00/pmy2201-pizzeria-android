@@ -130,7 +130,14 @@ fun AppClientes(viewModel: ClientesViewModel, onVolver: () -> Unit) {
                     onTelefono = viewModel::cambiarTelefono,
                     onCorreo = viewModel::cambiarCorreo,
                     onDireccion = viewModel::cambiarDireccion,
-                    onRegistrar = viewModel::registrar
+                    onPreferencias = viewModel::cambiarPreferencias,
+                    onRegistrar = viewModel::registrar,
+                    onCancelarEdicion = viewModel::cancelarEdicion,
+                    onEditar = viewModel::editarCliente,
+                    onEliminar = viewModel::eliminar,
+                    onAlternarHistorial = viewModel::alternarHistorial,
+                    onBuscar = viewModel::buscar,
+                    onOrdenar = viewModel::ordenar
                 )
             )
         }

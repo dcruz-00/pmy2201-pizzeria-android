@@ -11,5 +11,26 @@ interface ClienteRepository {
     // Clientes en orden de registro. Emite una lista nueva cada vez que cambian.
     val clientes: Flow<List<Cliente>>
 
-    suspend fun registrar(nombre: String, telefono: String, correo: String, direccion: String): ResultadoCliente
+    // preferencias (EFT): preferencias de compra, texto libre opcional ("sin cebolla").
+    suspend fun registrar(
+        nombre: String,
+        telefono: String,
+        correo: String,
+        direccion: String,
+        preferencias: String = ""
+    ): ResultadoCliente
+
+    // EFT: cambia los datos de un cliente. Mismas validaciones que registrar; si el correo nuevo
+    // ya lo usa otro cliente devuelve YaRegistrado con ese cliente.
+    suspend fun actualizar(
+        id: Long,
+        nombre: String,
+        telefono: String,
+        correo: String,
+        direccion: String,
+        preferencias: String
+    ): ResultadoCliente
+
+    // EFT: elimina un cliente sin pedidos activos, junto con sus pedidos terminados y su cuenta.
+    suspend fun eliminar(id: Long): ResultadoEliminacion
 }

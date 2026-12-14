@@ -116,6 +116,12 @@ fun erroresCliente(nombre: String, telefono: String, correo: String, direccion: 
 // llama cada vez que cambia el texto (validación en tiempo real), así el error aparece y
 // desaparece mientras el usuario escribe, sin esperar a que confirme.
 
+// Preferencias de compra de un cliente (EFT): texto libre opcional.
+const val LARGO_MAXIMO_PREFERENCIAS = 150
+
+fun errorPreferencias(texto: String): String? =
+    if (texto.trim().length > LARGO_MAXIMO_PREFERENCIAS) "Preferencias: máximo $LARGO_MAXIMO_PREFERENCIAS caracteres." else null
+
 fun errorCantidad(texto: String, maximo: Int): String? {
     val cantidad = texto.trim().toIntOrNull()
     return when {

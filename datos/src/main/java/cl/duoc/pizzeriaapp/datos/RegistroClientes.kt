@@ -8,8 +8,9 @@ import cl.duoc.pizzeriaapp.utilidades.normalizarNombre
 // Resultado de registrar un cliente desde el formulario.
 sealed interface ResultadoCliente {
     data class Registrado(val cliente: Cliente) : ResultadoCliente
-    data class YaRegistrado(val cliente: Cliente) : ResultadoCliente // mismo nombre y correo
+    data class YaRegistrado(val cliente: Cliente) : ResultadoCliente // mismo correo (EFT: en Room)
     data class Invalido(val errores: List<String>) : ResultadoCliente
+    data class Actualizado(val cliente: Cliente) : ResultadoCliente  // EFT: edición
 }
 
 // Responsabilidad única: guardar los clientes sin duplicados (usa equals y hashCode de Cliente).

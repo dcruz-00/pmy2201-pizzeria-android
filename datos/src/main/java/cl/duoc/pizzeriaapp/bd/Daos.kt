@@ -38,6 +38,19 @@ internal interface ClienteDao {
 
     @Insert
     suspend fun insertarTodos(clientes: List<ClienteEntity>): List<Long>
+
+    @Update
+    suspend fun actualizar(cliente: ClienteEntity)
+
+    // EFT: sus pedidos y su cuenta se borran solos (ForeignKey CASCADE).
+    @Query("DELETE FROM clientes WHERE id = :id")
+    suspend fun eliminar(id: Long)
+
+    @Query("SELECT COUNT(*) FROM pedidos WHERE clienteId = :id AND estado NOT IN ('ENTREGADO', 'CANCELADO')")
+    suspend fun contarPedidosActivos(id: Long): Int
+
+    @Query("SELECT COUNT(*) FROM pedidos WHERE clienteId = :id")
+    suspend fun contarPedidos(id: Long): Int
 }
 
 @Dao
