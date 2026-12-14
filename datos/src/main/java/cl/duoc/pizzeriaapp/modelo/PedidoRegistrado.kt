@@ -16,7 +16,8 @@ data class PedidoRegistrado(
     val totales: Totales,
     val repartidor: String?, // nombre del repartidor asignado, o null
     val entrega: PreferenciaEntrega = PreferenciaEntrega(),  // EFT
-    val direccionEntrega: String? = cliente.direccion        // null = retiro en el local
+    val direccionEntrega: String? = cliente.direccion,       // null = retiro en el local
+    val ultimoCambio: Long = 0  // EFT: momento (ms) del último cambio de estado, para las alertas
 ) {
     val esCombinado: Boolean get() = pedidosOrigen.isNotEmpty()
 }

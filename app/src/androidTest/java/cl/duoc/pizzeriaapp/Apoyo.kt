@@ -36,6 +36,7 @@ fun concederPermisoNotificaciones() {
 // contraseña de la cuenta de demostración a mano, desinstalar la app antes de correrlas.
 class ReglaSesion(private val cuenta: CuentaDemostracion? = CUENTA_PERSONAL) : ExternalResource() {
     override fun before() {
+        concederPermisoNotificaciones() // si no, el diálogo del permiso tapa la pantalla
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as PizzeriaApplication
         runBlocking {
             app.datos.autenticacion.cerrarSesion()

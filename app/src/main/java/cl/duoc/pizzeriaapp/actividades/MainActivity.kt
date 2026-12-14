@@ -19,6 +19,9 @@ class MainActivity : ActividadBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mostrar { AppInicio(viewModel, onIrA = ::abrir, onCerrarSesion = ::cerrarSesion) }
+        // EFT: las alertas automáticas llegan como notificación.
+        // Solo al crear la pantalla (no al girarla): si se negó, no se insiste cada vez.
+        if (savedInstanceState == null) pedirPermisoNotificaciones("Sin permiso de notificaciones no verás las alertas del local.")
     }
 
     // Intent explícito: nombra la clase exacta de la Activity que se abre, dentro de esta app.

@@ -36,3 +36,8 @@ fun Producto.promocion(): Promocionable? {
 }
 
 fun Producto.esPromocionable(): Boolean = promocion() != null
+// EFT: texto de la promoción a partir de los productos anotados del catálogo (reflection), para
+// las notificaciones y el portal del cliente: "Primavera 20 %, Combo Pepperoni + bebida 15 %".
+fun descripcionPromocion(productos: List<Producto>): String =
+    productos.mapNotNull { producto -> producto.promocion()?.let { "${producto.nombre} ${it.porcentaje} %" } }
+        .joinToString()

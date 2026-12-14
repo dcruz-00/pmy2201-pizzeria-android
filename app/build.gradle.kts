@@ -56,6 +56,8 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.activity.ktx)               // by viewModels() en MainActivity
+    // EFT: WorkManager para las notificaciones automáticas (funcionan con la app cerrada).
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)

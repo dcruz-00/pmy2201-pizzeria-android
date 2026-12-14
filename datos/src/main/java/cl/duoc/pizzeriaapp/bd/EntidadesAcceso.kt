@@ -89,3 +89,10 @@ internal data class SesionConUsuario(
     @Embedded val sesion: SesionEntity,
     @Relation(parentColumn = "usuarioId", entityColumn = "id") val usuario: UsuarioEntity
 )
+
+// EFT: alertas automáticas ya avisadas (por su clave), para no repetirlas.
+@Entity(tableName = "alertas_enviadas")
+internal data class AlertaEnviadaEntity(
+    @PrimaryKey val clave: String,
+    val momento: Long
+)

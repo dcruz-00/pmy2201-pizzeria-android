@@ -41,7 +41,7 @@ internal class PedidoRepositoryRoom(private val fuente: FuenteDatosRoom) : Pedid
     // de fondo (flowOn), no en el principal.
     override val pedidos: Flow<List<PedidoRegistrado>> =
         fuente.observar { bd.pedidos().observarTodos() }
-            .map { filas -> filas.map { it.aModelo(fuente.catalogo).instantanea() } }
+            .map { filas -> filas.map { it.aModelo(fuente.catalogo).instantanea().copy(ultimoCambio = it.pedido.actualizadoEn) } }
             .flowOn(Dispatchers.Default)
 
     // Mismas reglas que RegistroPedidos (máximo del día, costo válido, ingredientes suficientes),

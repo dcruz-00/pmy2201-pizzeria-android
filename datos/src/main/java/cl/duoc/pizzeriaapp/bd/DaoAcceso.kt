@@ -50,3 +50,13 @@ internal interface UsuarioDao {
     @Query("DELETE FROM sesion")
     suspend fun cerrarSesion()
 }
+
+// EFT: alertas ya avisadas.
+@Dao
+internal interface AlertaDao {
+    @Query("SELECT clave FROM alertas_enviadas WHERE clave IN (:claves)")
+    suspend fun yaEnviadas(claves: List<String>): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun marcar(alerta: AlertaEnviadaEntity)
+}

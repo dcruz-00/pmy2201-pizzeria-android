@@ -5,6 +5,7 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Text
@@ -84,9 +85,19 @@ fun AppAcceso(viewModel: AccesoViewModel) {
 
 // EFT: registro de actividad.
 @Composable
-fun AppActividad(viewModel: ActividadViewModel, onVolver: () -> Unit) {
+fun AppActividad(viewModel: ActividadViewModel, onVolver: () -> Unit, onRevisarAlertas: () -> Unit) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
-    MarcoPantalla(titulo = "Actividad", cargando = estado == null, onVolver = onVolver) {
+    MarcoPantalla(
+        titulo = "Actividad",
+        cargando = estado == null,
+        onVolver = onVolver,
+        acciones = {
+            // EFT: pide a WorkManager una revisión de alertas en este momento (para la demostración).
+            IconButton(onClick = onRevisarAlertas) {
+                Icon(Icons.Filled.Notifications, contentDescription = "Revisar alertas ahora")
+            }
+        }
+    ) {
         estado?.let {
             PantallaActividad(
                 it,

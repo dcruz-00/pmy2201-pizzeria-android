@@ -16,5 +16,8 @@ class PortalClienteActivity : ActividadBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mostrar { AppPortalCliente(viewModel, onCerrarSesion = ::cerrarSesion) }
+        // EFT: las alertas automáticas llegan como notificación.
+        // Solo al crear la pantalla (no al girarla): si se negó, no se insiste cada vez.
+        if (savedInstanceState == null) pedirPermisoNotificaciones("Sin permiso de notificaciones no verás los avisos de tus pedidos ni las promociones.")
     }
 }

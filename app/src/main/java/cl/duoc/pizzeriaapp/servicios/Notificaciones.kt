@@ -16,6 +16,9 @@ import androidx.core.content.ContextCompat
 import cl.duoc.pizzeriaapp.R
 import cl.duoc.pizzeriaapp.actividades.AccesoActivity
 import cl.duoc.pizzeriaapp.actividades.PedidosActivity
+import cl.duoc.pizzeriaapp.actividades.PortalClienteActivity
+import cl.duoc.pizzeriaapp.alertas.Alerta
+import cl.duoc.pizzeriaapp.modelo.Rol
 
 // Notificaciones de la app (semana 8). Hay un canal por tipo para que el usuario controle cada
 // uno por separado en los ajustes del teléfono:
@@ -30,6 +33,8 @@ object Notificaciones {
     private const val CANAL_SEGUIMIENTO = "seguimiento_repartos"
     private const val CANAL_SINCRONIZACION = "sincronizacion"
     private const val CANAL_CORREO = "correo_simulado"
+    private const val CANAL_ALERTAS = "alertas_local"
+    private const val CANAL_AVISOS_CLIENTE = "avisos_cliente"
 
     // ID de la notificación del servicio. Las de pedidos usan el N° del pedido (1001...),
     // así "en camino" y "entregado" del mismo pedido ocupan la misma notificación.
@@ -52,7 +57,13 @@ object Notificaciones {
                     .apply { description = "Aviso al sincronizar los pedidos cuando hay Wi-Fi." },
                 // EFT: HIGH para que el código aparezca encima de la pantalla (heads-up).
                 NotificationChannel(CANAL_CORREO, "Correo simulado", NotificationManager.IMPORTANCE_HIGH)
-                    .apply { description = "Códigos de recuperación de contraseña (la app no envía correos reales)." }
+                    .apply { description = "Códigos de recuperación de contraseña (la app no envía correos reales)." },
+                // EFT: notificaciones automáticas, separadas por destinatario para que cada uno
+                // pueda silenciar las suyas en los ajustes del teléfono.
+                NotificationChannel(CANAL_ALERTAS, "Alertas del local", NotificationManager.IMPORTANCE_HIGH)
+                    .apply { description = "Pedidos atrasados, entregas programadas y stock bajo (personal)." },
+                NotificationChannel(CANAL_AVISOS_CLIENTE, "Promociones y avisos", NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = "Promociones vigentes y pedidos listos para retirar (clientes)." }
             )
         )
     }
@@ -148,6 +159,34 @@ object Notificaciones {
             // Permiso retirado entre la revisión y el aviso: no se muestra.
         }
     }
+
+    // Alerta automática (EFT). Al tocarla: el personal va a Pedidos; el cliente, a su portal.
+    // El ID sale de la clave de la alerta: alertas distintas no se reemplazan entre sí.
+    fun avisarAlerta(context: Context, alerta: Alerta) {
+        if (!permitidas(context)) return
+        val paraPersonal = alerta.destinatario == Rol.PERSONAL
+        val destino = if (paraPersonal) abrirPedidos(context) else abrirPortal(context)
+        val notificacion = NotificationCompat.Builder(context, if (paraPersonal) CANAL_ALERTAS else CANAL_AVISOS_CLIENTE)
+            .setSmallIcon(R.drawable.ic_notificacion)
+            .setContentTitle(alerta.titulo)
+            .setContentText(alerta.texto)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(alerta.texto))
+            .setPriority(if (paraPersonal) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(destino)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(alerta.clave.hashCode(), notificacion)
+        } catch (e: SecurityException) {
+            // Permiso retirado entre la revisión y el aviso: no se muestra.
+        }
+    }
+
+    private fun abrirPortal(context: Context): PendingIntent =
+        PendingIntent.getActivity(
+            context, 1, Intent(context, PortalClienteActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
     // Al tocar una notificación se abre la pantalla de pedidos con la principal debajo
     // (TaskStackBuilder usa parentActivityName del manifest), así "atrás" vuelve al inicio.

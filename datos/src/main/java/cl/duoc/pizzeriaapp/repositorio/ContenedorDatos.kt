@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.sqlite.SQLiteDriver
 import cl.duoc.pizzeriaapp.bd.BaseDatosPizzeria
 import cl.duoc.pizzeriaapp.datos.crearCatalogoInicial
+import cl.duoc.pizzeriaapp.repositorio.room.AlertaRepositoryRoom
 import cl.duoc.pizzeriaapp.repositorio.room.AutenticacionRepositoryRoom
 import cl.duoc.pizzeriaapp.repositorio.room.ClienteRepositoryRoom
 import cl.duoc.pizzeriaapp.repositorio.room.EventoRepositoryRoom
@@ -38,6 +39,7 @@ class ContenedorDatos(
     val repartidores: RepartidorRepository = RepartidorRepositoryRoom(fuente)
     val autenticacion: AutenticacionRepository = AutenticacionRepositoryRoom(fuente, enviadorCodigos)
     val eventos: EventoRepository = EventoRepositoryRoom(fuente)
+    val alertas: AlertaRepository = AlertaRepositoryRoom(fuente, pedidos)
 
     // Cierra la base de datos (las pruebas lo llaman al terminar).
     fun cerrar() = bd.close()
