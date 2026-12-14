@@ -190,12 +190,15 @@ class PedidosViewModel(
     fun cambiarNotas(texto: String) = editar { it.copy(notas = texto) }
 
     fun registrar() {
-        // Se usa el estado ya validado (errores calculados y selección completa).
-        val actual = estado.value ?: return
-        if (!actual.puedeRegistrar) return
-        val datos = actual.formulario
+        // EFT: se lee el formulario de su fuente (local) y se valida con las mismas reglas, y no
+        // de estado.value. estado es derivado (combine lo recalcula de forma asíncrona) y podía ir
+        // un paso atrás de lo recién escrito: el pedido no se registraba y no se avisaba nada.
+        // Si hay una operación en curso, ControlOperaciones ignora el toque.
+        val datos = local.value.formulario
         val cliente = datos.cliente ?: return
         val producto = datos.producto ?: return
+        if (errorCantidad(datos.cantidad, CANTIDAD_MAXIMA_PEDIDO) != null) return
+        if (errorNotas(datos.notas, LARGO_MAXIMO_NOTAS) != null) return
         val cantidad = datos.cantidad.trim().toInt() // ya validada por errorCantidad
         val notas = datos.notas.trim().ifEmpty { null }
 
