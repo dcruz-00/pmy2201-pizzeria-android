@@ -11,7 +11,4 @@ interface EventoRepository {
 
     // Historial de un pedido (seguimiento), del más reciente al más antiguo.
     fun dePedido(pedidoId: Int): Flow<List<Evento>>
-
-    // Eventos de los pedidos de un cliente (portal del cliente).
-    fun dePedidosDeCliente(clienteId: Long): Flow<List<Evento>>
 }

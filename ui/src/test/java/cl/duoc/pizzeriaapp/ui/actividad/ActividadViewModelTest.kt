@@ -41,7 +41,6 @@ class ActividadViewModelTest {
     private val repositorio = object : EventoRepository {
         override val eventos: Flow<List<Evento>> = this@ActividadViewModelTest.eventos
         override fun dePedido(pedidoId: Int) = eventos.map { lista -> lista.filter { it.pedidoId == pedidoId } }
-        override fun dePedidosDeCliente(clienteId: Long) = eventos.map { lista -> lista.filter { it.clienteId == clienteId } }
     }
     private val viewModel by lazy { ActividadViewModel(repositorio, reloj = { ahora }, zona = zona) }
 

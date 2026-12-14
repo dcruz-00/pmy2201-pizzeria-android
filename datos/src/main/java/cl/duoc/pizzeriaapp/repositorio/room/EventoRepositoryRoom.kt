@@ -15,7 +15,4 @@ internal class EventoRepositoryRoom(private val fuente: FuenteDatosRoom) : Event
 
     override fun dePedido(pedidoId: Int): Flow<List<Evento>> =
         fuente.observar { dao.observarDePedido(pedidoId) }.map { filas -> filas.map { it.aModelo() } }
-
-    override fun dePedidosDeCliente(clienteId: Long): Flow<List<Evento>> =
-        fuente.observar { dao.observarPedidosDeCliente(clienteId) }.map { filas -> filas.map { it.aModelo() } }
 }

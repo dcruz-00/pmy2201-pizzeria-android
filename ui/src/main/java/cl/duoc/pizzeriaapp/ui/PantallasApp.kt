@@ -120,7 +120,7 @@ fun AppPortalCliente(viewModel: PortalClienteViewModel, onCerrarSesion: () -> Un
         cargando = estado == null,
         acciones = { BotonCerrarSesion(onCerrarSesion) }
     ) {
-        estado?.let { PantallaPortal(it) }
+        estado?.let { PantallaPortal(it, onAlternarSeguimiento = viewModel::alternarSeguimiento) }
     }
 }
 

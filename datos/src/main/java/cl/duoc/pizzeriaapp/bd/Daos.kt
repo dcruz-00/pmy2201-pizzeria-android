@@ -140,10 +140,6 @@ internal interface EventoDao {
     @Query("SELECT * FROM eventos WHERE pedidoId = :pedidoId ORDER BY momento DESC, id DESC")
     fun observarDePedido(pedidoId: Int): Flow<List<EventoEntity>>
 
-    // Eventos de los pedidos de un cliente (para su portal), más recientes primero.
-    @Query("SELECT * FROM eventos WHERE clienteId = :clienteId AND pedidoId IS NOT NULL ORDER BY momento DESC, id DESC")
-    fun observarPedidosDeCliente(clienteId: Long): Flow<List<EventoEntity>>
-
     @Insert
     suspend fun insertar(evento: EventoEntity)
 }
