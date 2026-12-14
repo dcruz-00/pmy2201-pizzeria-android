@@ -28,6 +28,7 @@ class MainActivity : ActividadBase() {
             Destino.CLIENTES -> ClientesActivity::class.java
             Destino.REPARTIDORES -> RepartidoresActivity::class.java
             Destino.PRODUCTOS -> ProductosActivity::class.java
+            Destino.ACTIVIDAD -> ActividadActivity::class.java
         }
         startActivity(Intent(this, actividad))
     }

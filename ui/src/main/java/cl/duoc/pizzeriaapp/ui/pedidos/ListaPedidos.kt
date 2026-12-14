@@ -1,10 +1,12 @@
 package cl.duoc.pizzeriaapp.ui.pedidos
 
 import cl.duoc.pizzeriaapp.modelo.EstadoPedido
+import cl.duoc.pizzeriaapp.modelo.Evento
 import cl.duoc.pizzeriaapp.modelo.PedidoRegistrado
 import cl.duoc.pizzeriaapp.modelo.TipoEntrega
 import cl.duoc.pizzeriaapp.utilidades.formatearCLP
 import cl.duoc.pizzeriaapp.utilidades.formatearHora
+import cl.duoc.pizzeriaapp.utilidades.formatearMomento
 import java.text.Normalizer
 
 // Funciones puras de la lista de pedidos: filtros, orden y textos de cada tarjeta.
@@ -115,10 +117,15 @@ data class FilaPedido(
     val accionAvanzar: String?,   // texto del botón para pasar al estado siguiente; null = estado final
     val puedeCancelar: Boolean,
     val puedeEliminar: Boolean,   // EFT: solo entregados o cancelados
-    val textoCompartir: String    // lo que se envía con el intent implícito ACTION_SEND
+    val textoCompartir: String,   // lo que se envía con el intent implícito ACTION_SEND
+    val seguimiento: List<String> = emptyList() // EFT: eventos del pedido, más recientes primero
 )
 
-fun filaPedido(pedido: PedidoRegistrado): FilaPedido {
+// "15-12-2026 14:32 · Pedido N° 1003: Listo → En camino con Pedro. (Administración)"
+fun lineaSeguimiento(evento: Evento): String =
+    "${formatearMomento(evento.momento)} · ${evento.descripcion} (${evento.autor})"
+
+fun filaPedido(pedido: PedidoRegistrado, seguimiento: List<String> = emptyList()): FilaPedido {
     val productos = pedido.lineas.joinToString { "${it.cantidad} x ${it.descripcion}" }
     val origen = if (pedido.esCombinado) " (combinado: " + pedido.pedidosOrigen.joinToString(" + ") { "N° $it" } + ")" else ""
     return FilaPedido(
@@ -131,6 +138,7 @@ fun filaPedido(pedido: PedidoRegistrado): FilaPedido {
         accionAvanzar = textoAccionAvanzar(pedido.estado, retiro = pedido.entrega.tipo == TipoEntrega.RETIRO),
         puedeCancelar = pedido.estado.sePuedeCancelar,
         puedeEliminar = pedido.estado.esFinal,
-        textoCompartir = textoCompartir(pedido)
+        textoCompartir = textoCompartir(pedido),
+        seguimiento = seguimiento
     )
 }

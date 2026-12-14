@@ -1,8 +1,10 @@
 package cl.duoc.pizzeriaapp.utilidades
 
 import java.time.DateTimeException
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -52,6 +54,13 @@ fun formatearFecha(fecha: LocalDate): String = fecha.format(FORMATO_FECHA)
 
 // "09:05" (EFT: hora programada de entrega). Formato de 24 horas, como se usa en Chile.
 fun formatearHora(hora: LocalTime): String = "%02d:%02d".format(hora.hour, hora.minute)
+
+// Momento de un evento (milisegundos desde 1970) -> "15-12-2026 14:32" en la zona del teléfono.
+// zona es parámetro para que las pruebas no dependan de la zona horaria del computador.
+fun formatearMomento(millis: Long, zona: ZoneId = ZoneId.systemDefault()): String {
+    val fechaHora = Instant.ofEpochMilli(millis).atZone(zona)
+    return "${formatearFecha(fechaHora.toLocalDate())} ${formatearHora(fechaHora.toLocalTime())}"
+}
 
 // "20:30" -> LocalTime; null si no tiene el formato HH:MM o no es una hora válida.
 fun leerHora(texto: String): LocalTime? {

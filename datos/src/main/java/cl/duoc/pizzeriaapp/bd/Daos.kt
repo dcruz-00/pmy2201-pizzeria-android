@@ -128,3 +128,22 @@ internal interface InventarioDao {
     @Insert
     suspend fun insertarMovimiento(movimiento: MovimientoEntity)
 }
+
+// EFT: registro de actividad. Las listas van de lo más reciente a lo más antiguo.
+@Dao
+internal interface EventoDao {
+    // Límite: la pantalla de actividad muestra los últimos 500 (suficiente para una jornada
+    // y evita leer toda la tabla a medida que crece).
+    @Query("SELECT * FROM eventos ORDER BY momento DESC, id DESC LIMIT 500")
+    fun observarRecientes(): Flow<List<EventoEntity>>
+
+    @Query("SELECT * FROM eventos WHERE pedidoId = :pedidoId ORDER BY momento DESC, id DESC")
+    fun observarDePedido(pedidoId: Int): Flow<List<EventoEntity>>
+
+    // Eventos de los pedidos de un cliente (para su portal), más recientes primero.
+    @Query("SELECT * FROM eventos WHERE clienteId = :clienteId AND pedidoId IS NOT NULL ORDER BY momento DESC, id DESC")
+    fun observarPedidosDeCliente(clienteId: Long): Flow<List<EventoEntity>>
+
+    @Insert
+    suspend fun insertar(evento: EventoEntity)
+}

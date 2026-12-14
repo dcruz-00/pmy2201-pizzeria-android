@@ -93,6 +93,11 @@
             android:name=".actividades.RepartidoresActivity"
             android:exported="false"
             android:parentActivityName=".actividades.MainActivity" />
+        <!-- EFT: registro de actividad. -->
+        <activity
+            android:name=".actividades.ActividadActivity"
+            android:exported="false"
+            android:parentActivityName=".actividades.MainActivity" />
         <activity
             android:name=".actividades.ProductosActivity"
             android:exported="false"

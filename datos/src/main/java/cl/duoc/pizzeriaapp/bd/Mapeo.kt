@@ -2,6 +2,7 @@ package cl.duoc.pizzeriaapp.bd
 
 import cl.duoc.pizzeriaapp.modelo.Catalogo
 import cl.duoc.pizzeriaapp.modelo.Cliente
+import cl.duoc.pizzeriaapp.modelo.Evento
 import cl.duoc.pizzeriaapp.modelo.LineaPedido
 import cl.duoc.pizzeriaapp.modelo.Pedido
 import cl.duoc.pizzeriaapp.modelo.PreferenciaEntrega
@@ -50,3 +51,5 @@ internal fun PedidoCompleto.aModelo(
 // Filas de las líneas de un pedido (EFT: con su tamaño).
 internal fun Pedido.lineasEntidad(idPedido: Int): List<LineaPedidoEntity> =
     lineas.map { LineaPedidoEntity(pedidoId = idPedido, producto = it.producto.nombre, cantidad = it.cantidad, tamano = it.tamano) }
+
+internal fun EventoEntity.aModelo(): Evento = Evento(id, momento, tipo, descripcion, pedidoId, clienteId, autor)

@@ -4,6 +4,7 @@ import cl.duoc.pizzeriaapp.bd.ClienteEntity
 import cl.duoc.pizzeriaapp.bd.aModelo
 import cl.duoc.pizzeriaapp.datos.ResultadoCliente
 import cl.duoc.pizzeriaapp.modelo.Cliente
+import cl.duoc.pizzeriaapp.modelo.TipoEvento
 import cl.duoc.pizzeriaapp.repositorio.ClienteRepository
 import cl.duoc.pizzeriaapp.repositorio.ResultadoEliminacion
 import cl.duoc.pizzeriaapp.utilidades.erroresCliente
@@ -47,6 +48,7 @@ internal class ClienteRepositoryRoom(private val fuente: FuenteDatosRoom) : Clie
                 registradoEn = fuente.ahora()
             )
             val id = dao.insertar(fila)
+            fuente.registrarEvento(TipoEvento.CLIENTE_CREADO, "Cliente ${fila.nombre} (${fila.correo}) registrado.", clienteId = id)
             ResultadoCliente.Registrado(fila.copy(id = id).aModelo())
         }
     }
@@ -85,6 +87,10 @@ internal class ClienteRepositoryRoom(private val fuente: FuenteDatosRoom) : Clie
             )
             dao.actualizar(fila)
             if (cuenta != null) bd.usuarios().actualizar(cuenta.copy(nombre = fila.nombre, correo = fila.correo))
+            val cambios = camposCambiados(actual, fila)
+            if (cambios.isNotEmpty()) {
+                fuente.registrarEvento(TipoEvento.CLIENTE_EDITADO, "Cliente ${fila.nombre}: cambió ${cambios.joinToString()}.", clienteId = id)
+            }
             ResultadoCliente.Actualizado(fila.aModelo())
         }
     }
@@ -101,12 +107,22 @@ internal class ClienteRepositoryRoom(private val fuente: FuenteDatosRoom) : Clie
         }
         val terminados = dao.contarPedidos(id)
         dao.eliminar(id)
+        fuente.registrarEvento(TipoEvento.CLIENTE_ELIMINADO, "Cliente ${cliente.nombre} (${cliente.correo}) eliminado.", clienteId = id)
         val detalle = if (terminados == 0) "" else " junto con ${pedidos(terminados)} de su historial"
         ResultadoEliminacion.Eliminado("Cliente ${cliente.nombre} eliminado$detalle.")
     }
 
     private fun errores(nombre: String, telefono: String, correo: String, direccion: String, preferencias: String) =
         erroresCliente(nombre, telefono, correo, direccion) + listOfNotNull(errorPreferencias(preferencias))
+
+    // Nombres de los campos que cambiaron, para el registro de actividad.
+    private fun camposCambiados(antes: ClienteEntity, despues: ClienteEntity): List<String> = buildList {
+        if (antes.nombre != despues.nombre) add("nombre")
+        if (antes.telefono != despues.telefono) add("teléfono")
+        if (antes.correo != despues.correo) add("correo")
+        if (antes.direccion != despues.direccion) add("dirección")
+        if (antes.preferencias != despues.preferencias) add("preferencias")
+    }
 
     private fun pedidos(n: Int) = if (n == 1) "1 pedido" else "$n pedidos"
 }

@@ -6,6 +6,7 @@ import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import cl.duoc.pizzeriaapp.bd.BaseDatosPizzeria
 import cl.duoc.pizzeriaapp.bd.ClienteEntity
+import cl.duoc.pizzeriaapp.bd.EventoEntity
 import cl.duoc.pizzeriaapp.bd.MovimientoEntity
 import cl.duoc.pizzeriaapp.bd.PedidoEntity
 import cl.duoc.pizzeriaapp.bd.StockEntity
@@ -19,8 +20,11 @@ import cl.duoc.pizzeriaapp.datos.RegistroPedidos
 import cl.duoc.pizzeriaapp.datos.cargarDemostracion
 import cl.duoc.pizzeriaapp.datos.crearInventarioInicial
 import cl.duoc.pizzeriaapp.datos.crearRepartidoresIniciales
+import cl.duoc.pizzeriaapp.modelo.AUTOR_SISTEMA
 import cl.duoc.pizzeriaapp.modelo.Catalogo
 import cl.duoc.pizzeriaapp.modelo.Rol
+import cl.duoc.pizzeriaapp.modelo.TipoEvento
+import cl.duoc.pizzeriaapp.modelo.resumenLineas
 import cl.duoc.pizzeriaapp.seguridad.Contrasenas
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -72,6 +76,22 @@ internal class FuenteDatosRoom(
     // base, aunque otra operación escriba entre una consulta y la siguiente.
     private suspend fun <T> leerConsistente(lectura: suspend () -> T): T =
         bd.useReaderConnection { conexion -> conexion.deferredTransaction { lectura() } }
+
+    // EFT: agrega un evento al registro de actividad. Se llama DENTRO de una transacción, para
+    // que el evento y la acción se guarden juntos. El autor es el usuario con sesión iniciada;
+    // sin sesión (por ejemplo, una tarea automática) es "Sistema".
+    suspend fun registrarEvento(
+        tipo: TipoEvento,
+        descripcion: String,
+        pedidoId: Int? = null,
+        clienteId: Long? = null,
+        autor: String? = null
+    ) {
+        val quien = autor ?: bd.usuarios().sesion()?.usuario?.nombre ?: AUTOR_SISTEMA
+        bd.eventos().insertar(
+            EventoEntity(momento = ahora(), tipo = tipo, descripcion = descripcion, pedidoId = pedidoId, clienteId = clienteId, autor = quien)
+        )
+    }
 
     // Lectura simple, sin transacción (cuando lo que sigue es lento, como calcular un hash, y no
     // conviene retener la conexión de escritura mientras tanto).
@@ -140,6 +160,12 @@ internal class FuenteDatosRoom(
                 )
             )
             bd.pedidos().insertarLineas(pedido.lineasEntidad(pedido.id))
+            val origen = if (pedido.esCombinado) " (combinación de " + pedido.pedidosOrigen.joinToString(" + ") { "N° $it" } + ")" else ""
+            registrarEvento(
+                TipoEvento.PEDIDO_CREADO,
+                "Pedido N° ${pedido.id} de ${pedido.cliente.nombre}$origen: ${pedido.resumenLineas()}.",
+                pedidoId = pedido.id, clienteId = idPorCorreo.getValue(pedido.cliente.correo.lowercase()), autor = AUTOR_SISTEMA
+            )
         }
 
         bd.inventario().insertarStock(inventario.stockActual().map { (ingrediente, cantidad) -> StockEntity(ingrediente, cantidad) })

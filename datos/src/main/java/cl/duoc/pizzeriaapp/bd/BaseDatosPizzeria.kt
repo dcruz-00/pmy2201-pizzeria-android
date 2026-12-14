@@ -21,9 +21,10 @@ import androidx.sqlite.SQLiteDriver
         MovimientoEntity::class,
         UsuarioEntity::class,
         CodigoEntity::class,
-        SesionEntity::class
+        SesionEntity::class,
+        EventoEntity::class
     ],
-    version = 3, // 2: usuarios, códigos y sesión. 3: tamaño y preferencia de entrega
+    version = 4, // 2: usuarios, códigos y sesión. 3: tamaño y entrega. 4: eventos
     exportSchema = false
 )
 @TypeConverters(Convertidores::class)
@@ -33,6 +34,7 @@ internal abstract class BaseDatosPizzeria : RoomDatabase() {
     abstract fun repartidores(): RepartidorDao
     abstract fun inventario(): InventarioDao
     abstract fun usuarios(): UsuarioDao
+    abstract fun eventos(): EventoDao
 
     companion object {
         private const val NOMBRE = "pizzeria.db"

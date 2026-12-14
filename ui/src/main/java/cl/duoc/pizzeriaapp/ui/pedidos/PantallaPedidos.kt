@@ -1,5 +1,10 @@
 package cl.duoc.pizzeriaapp.ui.pedidos
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,6 +70,7 @@ class AccionesPedido(
     val onAvanzar: (id: Int) -> Unit,
     val onCancelar: (id: Int) -> Unit,
     val onEliminar: (id: Int) -> Unit,
+    val onAlternarSeguimiento: (id: Int) -> Unit,
     val onCompartir: (texto: String) -> Unit // la Activity lo envía con un intent implícito
 )
 
@@ -101,6 +107,8 @@ fun PantallaPedidos(estado: EstadoPedidos, acciones: AccionesPedido, modifier: M
                 pedido,
                 destacado = pedido.id == estado.destacado,
                 habilitado = estado.puedeCambiarPedidos,
+                seguimientoAbierto = pedido.id in estado.seguimientoAbierto,
+                onAlternarSeguimiento = { acciones.onAlternarSeguimiento(pedido.id) },
                 onAvanzar = { acciones.onAvanzar(pedido.id) },
                 onCancelar = { pendienteId = pedido.id; pendienteAccion = Confirmacion.CANCELAR },
                 onEliminar = { pendienteId = pedido.id; pendienteAccion = Confirmacion.ELIMINAR },
@@ -291,6 +299,8 @@ private fun TarjetaPedido(
     pedido: FilaPedido,
     destacado: Boolean,
     habilitado: Boolean,
+    seguimientoAbierto: Boolean,
+    onAlternarSeguimiento: () -> Unit,
     onAvanzar: () -> Unit,
     onCancelar: () -> Unit,
     onEliminar: () -> Unit,
@@ -318,9 +328,28 @@ private fun TarjetaPedido(
             Text(pedido.entrega, style = MaterialTheme.typography.bodySmall)
             Text(pedido.detalle, style = MaterialTheme.typography.bodySmall)
 
+            // EFT: seguimiento del pedido (sus eventos), desplegable con animación.
+            AnimatedVisibility(
+                visible = seguimientoAbierto,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(modifier = Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    for (linea in pedido.seguimiento) {
+                        Text("• $linea", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+
+            if (pedido.seguimiento.isNotEmpty()) {
+                TextButton(onClick = onAlternarSeguimiento) {
+                    Text(if (seguimientoAbierto) "Ocultar seguimiento" else "Ver seguimiento (${pedido.seguimiento.size})")
+                }
+            }
+
             if (pedido.puedeCancelar || pedido.puedeEliminar || pedido.accionAvanzar != null) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                 ) {
                     if (pedido.puedeEliminar) {
@@ -361,7 +390,8 @@ private fun TarjetaPedidoPreview() {
                 detalle = "1 x Napolitana mediana · $11.890", accionAvanzar = "Enviar a reparto",
                 puedeCancelar = true, puedeEliminar = false, textoCompartir = ""
             ),
-            destacado = false, habilitado = true, onAvanzar = {}, onCancelar = {}, onEliminar = {}, onCompartir = {}
+            destacado = false, habilitado = true, seguimientoAbierto = false, onAlternarSeguimiento = {},
+            onAvanzar = {}, onCancelar = {}, onEliminar = {}, onCompartir = {}
         )
     }
 }

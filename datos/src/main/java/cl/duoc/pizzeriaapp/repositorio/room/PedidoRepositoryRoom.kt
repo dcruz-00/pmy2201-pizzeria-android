@@ -16,14 +16,17 @@ import cl.duoc.pizzeriaapp.modelo.Pedido
 import cl.duoc.pizzeriaapp.modelo.PedidoRegistrado
 import cl.duoc.pizzeriaapp.modelo.PreferenciaEntrega
 import cl.duoc.pizzeriaapp.modelo.TipoEntrega
+import cl.duoc.pizzeriaapp.modelo.TipoEvento
 import cl.duoc.pizzeriaapp.modelo.errorHoraProgramada
 import cl.duoc.pizzeriaapp.modelo.instantanea
+import cl.duoc.pizzeriaapp.modelo.resumenLineas
 import cl.duoc.pizzeriaapp.repositorio.PedidoRepository
 import cl.duoc.pizzeriaapp.repositorio.ResultadoCambioEstado
 import cl.duoc.pizzeriaapp.repositorio.ResultadoEliminacion
 import cl.duoc.pizzeriaapp.repositorio.ResultadoPedido
 import cl.duoc.pizzeriaapp.utilidades.RANGO_LARGO_DIRECCION
 import cl.duoc.pizzeriaapp.utilidades.Resultado
+import cl.duoc.pizzeriaapp.utilidades.formatearCLP
 import cl.duoc.pizzeriaapp.utilidades.intentar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -89,7 +92,13 @@ internal class PedidoRepositoryRoom(private val fuente: FuenteDatosRoom) : Pedid
             val movimiento = inventario.historial.last()
             bd.inventario().insertarMovimiento(MovimientoEntity(descripcion = movimiento.descripcion, cambios = movimiento.cambios, momento = momento))
 
-            ResultadoPedido.Registrado(Pedido(id, pedido.cliente, pedido.lineas, hoy, pedido.notas, entrega = pedido.entrega).instantanea())
+            val registrado = Pedido(id, pedido.cliente, pedido.lineas, hoy, pedido.notas, entrega = pedido.entrega)
+            fuente.registrarEvento(
+                TipoEvento.PEDIDO_CREADO,
+                "Pedido N° $id de ${cliente.nombre}: ${registrado.resumenLineas()} · ${formatearCLP(registrado.calcularTotal().total)}.",
+                pedidoId = id, clienteId = cliente.id
+            )
+            ResultadoPedido.Registrado(registrado.instantanea())
         }
 
     // Valida la preferencia de entrega (lanza IllegalArgumentException, que intentar convierte en
@@ -125,6 +134,12 @@ internal class PedidoRepositoryRoom(private val fuente: FuenteDatosRoom) : Pedid
             bd.repartidores().actualizar(
                 repartidores.filter { it.disponible != disponiblesAntes.getValue(it) }.map { it.aEntidad() }
             )
+            val conQuien = pedido.repartidor?.let { " con ${it.nombre}" } ?: ""
+            fuente.registrarEvento(
+                TipoEvento.PEDIDO_ESTADO,
+                "Pedido N° $id: ${anterior.etiqueta} → ${pedido.estado.etiqueta}$conQuien.",
+                pedidoId = id, clienteId = pedido.cliente.id
+            )
             ResultadoCambioEstado.Actualizado(pedido.instantanea(), mensaje)
         }
 
@@ -139,6 +154,12 @@ internal class PedidoRepositoryRoom(private val fuente: FuenteDatosRoom) : Pedid
                 )
             }
             bd.pedidos().eliminar(id)
+            // El evento conserva el N°: la bitácora no tiene clave foránea y no se borra con el pedido.
+            fuente.registrarEvento(
+                TipoEvento.PEDIDO_ELIMINADO,
+                "Pedido N° $id de ${fila.cliente.nombre} eliminado (estaba ${fila.pedido.estado.etiqueta.lowercase()}).",
+                pedidoId = id, clienteId = fila.cliente.id
+            )
             ResultadoEliminacion.Eliminado("El pedido N° $id fue eliminado.")
         }
 
@@ -154,6 +175,7 @@ internal class PedidoRepositoryRoom(private val fuente: FuenteDatosRoom) : Pedid
                 )
             }
             bd.pedidos().actualizarEstado(id, pedido.estado, pedido.repartidor?.id, fuente.ahora())
+            fuente.registrarEvento(TipoEvento.PEDIDO_CANCELADO, "Pedido N° $id cancelado.", pedidoId = id, clienteId = pedido.cliente.id)
             ResultadoCambioEstado.Actualizado(pedido.instantanea(), "El pedido N° $id fue cancelado.")
         }
 }

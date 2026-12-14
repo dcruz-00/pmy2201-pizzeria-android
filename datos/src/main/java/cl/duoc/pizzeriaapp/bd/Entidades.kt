@@ -10,6 +10,7 @@ import androidx.room.Relation
 import cl.duoc.pizzeriaapp.modelo.EstadoPedido
 import cl.duoc.pizzeriaapp.modelo.Tamano
 import cl.duoc.pizzeriaapp.modelo.TipoEntrega
+import cl.duoc.pizzeriaapp.modelo.TipoEvento
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -127,4 +128,21 @@ internal data class PedidoCompleto(
 internal data class RepartidorConPedido(
     @Embedded val repartidor: RepartidorEntity,
     val pedidoEnCurso: Int?
+)
+
+// ===================== Registro de actividad (EFT) =====================
+// Sin claves foráneas a propósito: si se elimina un pedido o un cliente, su historial se
+// conserva (es una bitácora de auditoría). Índices por las columnas con que se filtra.
+@Entity(
+    tableName = "eventos",
+    indices = [Index("momento"), Index("pedidoId"), Index("clienteId")]
+)
+internal data class EventoEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val momento: Long,
+    val tipo: TipoEvento,
+    val descripcion: String,
+    val pedidoId: Int? = null,
+    val clienteId: Long? = null,
+    val autor: String
 )

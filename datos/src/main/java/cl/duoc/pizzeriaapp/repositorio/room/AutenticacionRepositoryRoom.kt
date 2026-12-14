@@ -3,7 +3,9 @@ package cl.duoc.pizzeriaapp.repositorio.room
 import cl.duoc.pizzeriaapp.bd.CodigoEntity
 import cl.duoc.pizzeriaapp.bd.SesionEntity
 import cl.duoc.pizzeriaapp.bd.UsuarioEntity
+import cl.duoc.pizzeriaapp.modelo.AUTOR_SISTEMA
 import cl.duoc.pizzeriaapp.modelo.Rol
+import cl.duoc.pizzeriaapp.modelo.TipoEvento
 import cl.duoc.pizzeriaapp.modelo.UsuarioSesion
 import cl.duoc.pizzeriaapp.repositorio.AutenticacionRepository
 import cl.duoc.pizzeriaapp.repositorio.EnviadorCodigos
@@ -66,6 +68,12 @@ internal class AutenticacionRepositoryRoom(
             // Se calcula un hash igual: sin esto, un correo inexistente respondería más rápido
             // y el tiempo de respuesta revelaría qué correos tienen cuenta.
             withContext(Dispatchers.Default) { Contrasenas.calcular(contrasena) }
+            fuente.transaccion {
+                fuente.registrarEvento(
+                    TipoEvento.SESION_FALLIDA, "Intento con ${correo.trim().take(60)}: correo sin cuenta activa.",
+                    autor = AUTOR_SISTEMA
+                )
+            }
             return ResultadoLogin.CredencialesInvalidas
         }
         val ahora = fuente.ahora()
@@ -86,6 +94,10 @@ internal class AutenticacionRepositoryRoom(
                 dao.guardarSesion(
                     SesionEntity(usuarioId = actual.id, iniciadaEn = ahora, venceEn = ahora + HORAS_SESION * 60 * MS_POR_MINUTO)
                 )
+                fuente.registrarEvento(
+                    TipoEvento.SESION_INICIADA, "${actual.nombre} inició sesión (${actual.rol.etiqueta.lowercase()}).",
+                    clienteId = actual.clienteId, autor = actual.nombre
+                )
                 ResultadoLogin.Exitoso(actual.aSesion())
             } else {
                 val intentos = actual.intentosFallidos + 1
@@ -93,16 +105,32 @@ internal class AutenticacionRepositoryRoom(
                     // Al bloquear se reinicia el contador: después del bloqueo hay otros 5 intentos.
                     val hasta = ahora + MINUTOS_BLOQUEO * MS_POR_MINUTO
                     dao.actualizar(actual.copy(intentosFallidos = 0, bloqueadaHasta = hasta))
+                    fuente.registrarEvento(
+                        TipoEvento.CUENTA_BLOQUEADA,
+                        "Cuenta de ${actual.correo} bloqueada $MINUTOS_BLOQUEO minutos tras $MAX_INTENTOS_LOGIN intentos fallidos.",
+                        clienteId = actual.clienteId, autor = AUTOR_SISTEMA
+                    )
                     ResultadoLogin.Bloqueada(MINUTOS_BLOQUEO)
                 } else {
                     dao.actualizar(actual.copy(intentosFallidos = intentos))
+                    fuente.registrarEvento(
+                        TipoEvento.SESION_FALLIDA, "Contraseña incorrecta para ${actual.correo} (intento $intentos de $MAX_INTENTOS_LOGIN).",
+                        clienteId = actual.clienteId, autor = AUTOR_SISTEMA
+                    )
                     ResultadoLogin.CredencialesInvalidas
                 }
             }
         }
     }
 
-    override suspend fun cerrarSesion() = fuente.transaccion { dao.cerrarSesion() }
+    // El evento se registra antes de borrar la sesión, así su autor es quien la cierra.
+    override suspend fun cerrarSesion() = fuente.transaccion {
+        val actual = dao.sesion()
+        if (actual != null) {
+            fuente.registrarEvento(TipoEvento.SESION_CERRADA, "${actual.usuario.nombre} cerró sesión.", clienteId = actual.usuario.clienteId)
+        }
+        dao.cerrarSesion()
+    }
 
     override suspend fun solicitarCodigo(correo: String): ResultadoSolicitudCodigo {
         errorCorreo(correo)?.let { return ResultadoSolicitudCodigo.Invalido(it) }
@@ -117,6 +145,10 @@ internal class AutenticacionRepositoryRoom(
                     usuarioId = usuario.id, hash = hash.hash, sal = hash.sal, iteraciones = hash.iteraciones,
                     venceEn = fuente.ahora() + MINUTOS_VIGENCIA_CODIGO * MS_POR_MINUTO
                 )
+            )
+            fuente.registrarEvento(
+                TipoEvento.CODIGO_SOLICITADO, "Código de recuperación enviado a ${usuario.correo}.",
+                clienteId = usuario.clienteId, autor = AUTOR_SISTEMA
             )
             usuario to codigo
         }
@@ -163,6 +195,11 @@ internal class AutenticacionRepositoryRoom(
                 )
             )
             dao.borrarCodigo(usuario.id) // un código se usa una sola vez
+            val accion = if (usuario.activada) "cambió su contraseña" else "activó su cuenta"
+            fuente.registrarEvento(
+                TipoEvento.CONTRASENA_CAMBIADA, "${usuario.nombre} $accion con un código de recuperación.",
+                clienteId = usuario.clienteId, autor = usuario.nombre
+            )
             ResultadoRestablecer.Restablecida
         }
     }

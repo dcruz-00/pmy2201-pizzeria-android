@@ -3,6 +3,7 @@ package cl.duoc.pizzeriaapp.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -15,6 +16,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cl.duoc.pizzeriaapp.ui.acceso.AccesoViewModel
+import cl.duoc.pizzeriaapp.ui.actividad.AccionesActividad
+import cl.duoc.pizzeriaapp.ui.actividad.ActividadViewModel
+import cl.duoc.pizzeriaapp.ui.actividad.PantallaActividad
 import cl.duoc.pizzeriaapp.ui.acceso.AccionesAcceso
 import cl.duoc.pizzeriaapp.ui.acceso.PantallaAcceso
 import cl.duoc.pizzeriaapp.ui.clientes.AccionesCliente
@@ -39,7 +43,8 @@ enum class Destino(val titulo: String, val icono: ImageVector) {
     PEDIDOS("Pedidos", Icons.Filled.ShoppingCart),
     CLIENTES("Clientes", Icons.Filled.Person),
     REPARTIDORES("Repartidores", Icons.Filled.LocationOn),
-    PRODUCTOS("Productos", Icons.AutoMirrored.Filled.List)
+    PRODUCTOS("Productos", Icons.AutoMirrored.Filled.List),
+    ACTIVIDAD("Actividad", Icons.Filled.DateRange) // EFT: registro de actividad
 }
 
 // Un Composable de entrada por Activity. Son los únicos que conocen los ViewModels: observan
@@ -71,6 +76,24 @@ fun AppAcceso(viewModel: AccesoViewModel) {
                     onSolicitarCodigo = viewModel::solicitarCodigo,
                     onRestablecer = viewModel::restablecer,
                     onVolver = viewModel::volverAlInicio
+                )
+            )
+        }
+    }
+}
+
+// EFT: registro de actividad.
+@Composable
+fun AppActividad(viewModel: ActividadViewModel, onVolver: () -> Unit) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    MarcoPantalla(titulo = "Actividad", cargando = estado == null, onVolver = onVolver) {
+        estado?.let {
+            PantallaActividad(
+                it,
+                AccionesActividad(
+                    onCategoria = viewModel::filtrarCategoria,
+                    onPeriodo = viewModel::filtrarPeriodo,
+                    onBuscar = viewModel::buscar
                 )
             )
         }
@@ -183,6 +206,7 @@ fun AppPedidos(
                     onAvanzar = viewModel::avanzarEstado,
                     onCancelar = viewModel::cancelar,
                     onEliminar = viewModel::eliminar,
+                    onAlternarSeguimiento = viewModel::alternarSeguimiento,
                     onCompartir = onCompartir
                 )
             )

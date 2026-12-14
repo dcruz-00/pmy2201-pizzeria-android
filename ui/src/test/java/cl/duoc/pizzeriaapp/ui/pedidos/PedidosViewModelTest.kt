@@ -3,11 +3,13 @@ package cl.duoc.pizzeriaapp.ui.pedidos
 import cl.duoc.pizzeriaapp.modelo.Bebida
 import cl.duoc.pizzeriaapp.modelo.Cliente
 import cl.duoc.pizzeriaapp.modelo.EstadoPedido
+import cl.duoc.pizzeriaapp.modelo.Evento
 import cl.duoc.pizzeriaapp.modelo.LineaPedido
 import cl.duoc.pizzeriaapp.modelo.PedidoRegistrado
 import cl.duoc.pizzeriaapp.modelo.Pizza
 import cl.duoc.pizzeriaapp.modelo.Tamano
 import cl.duoc.pizzeriaapp.modelo.TipoEntrega
+import cl.duoc.pizzeriaapp.modelo.TipoEvento
 import cl.duoc.pizzeriaapp.modelo.Totales
 import cl.duoc.pizzeriaapp.repositorio.ResultadoCambioEstado
 import cl.duoc.pizzeriaapp.repositorio.ResultadoEliminacion
@@ -17,6 +19,7 @@ import cl.duoc.pizzeriaapp.ui.PedidoRepositoryFalso
 import cl.duoc.pizzeriaapp.ui.ProductoRepositoryFalso
 import cl.duoc.pizzeriaapp.ui.ReglaDespachadorMain
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -368,5 +371,27 @@ class PedidosViewModelTest {
         viewModel.eliminar(1001)
         assertEquals("eliminar" to 1001, pedidos.cambiosPedidos.single())
         assertEquals("El pedido N° 1001 fue eliminado.", estado.operacion.aviso?.texto)
+    }
+
+    @Test
+    fun cada_pedido_muestra_su_seguimiento_y_se_despliega() = runTest {
+        pedidos.pedidos.value = listOf(pedido(1001, EstadoPedido.LISTO))
+        val eventos = MutableStateFlow(
+            listOf(
+                Evento(2, 2_000, TipoEvento.PEDIDO_ESTADO, "Pedido N° 1001: En preparación → Listo.", 1001, 1, "Administración"),
+                Evento(1, 1_000, TipoEvento.PEDIDO_CREADO, "Pedido N° 1001 de Ana Pérez.", 1001, 1, "Sistema"),
+                Evento(3, 3_000, TipoEvento.CLIENTE_CREADO, "Cliente Marta registrada.", null, 3, "Administración")
+            )
+        )
+        val conEventos = PedidosViewModel(
+            ClienteRepositoryFalso(listOf(ana)), pedidos, ProductoRepositoryFalso(listOf(pepperoni)), eventos = eventos
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { conEventos.estado.collect {} }
+        val fila = conEventos.estado.value!!.pedidos.single()
+        assertEquals(2, fila.seguimiento.size) // solo los de este pedido
+        assertTrue(fila.seguimiento.first().contains("En preparación → Listo. (Administración)"))
+
+        conEventos.alternarSeguimiento(1001)
+        assertEquals(setOf(1001), conEventos.estado.value!!.seguimientoAbierto)
     }
 }

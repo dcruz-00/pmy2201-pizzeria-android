@@ -137,6 +137,9 @@ fun calcularTotalPedido(lineas: List<LineaPedido>, fecha: LocalDate): Totales {
     return Totales(subtotal, descuentoCantidad, descuentoPromocion, impuesto, total)
 }
 
+// "2 x Pepperoni familiar, 1 x Bebida cola 1,5 L" (EFT: registro de actividad y avisos).
+fun Pedido.resumenLineas(): String = lineas.joinToString { "${it.cantidad} x ${it.descripcion}" }
+
 // ===================== Pedido =====================
 class Pedido(
     val id: Int,

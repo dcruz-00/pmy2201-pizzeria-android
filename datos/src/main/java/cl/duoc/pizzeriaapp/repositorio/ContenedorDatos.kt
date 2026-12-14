@@ -6,6 +6,7 @@ import cl.duoc.pizzeriaapp.bd.BaseDatosPizzeria
 import cl.duoc.pizzeriaapp.datos.crearCatalogoInicial
 import cl.duoc.pizzeriaapp.repositorio.room.AutenticacionRepositoryRoom
 import cl.duoc.pizzeriaapp.repositorio.room.ClienteRepositoryRoom
+import cl.duoc.pizzeriaapp.repositorio.room.EventoRepositoryRoom
 import cl.duoc.pizzeriaapp.repositorio.room.FuenteDatosRoom
 import cl.duoc.pizzeriaapp.repositorio.room.PedidoRepositoryRoom
 import cl.duoc.pizzeriaapp.repositorio.room.ProductoRepositoryRoom
@@ -36,6 +37,7 @@ class ContenedorDatos(
     val resumen: ResumenRepository = ResumenRepositoryRoom(fuente)
     val repartidores: RepartidorRepository = RepartidorRepositoryRoom(fuente)
     val autenticacion: AutenticacionRepository = AutenticacionRepositoryRoom(fuente, enviadorCodigos)
+    val eventos: EventoRepository = EventoRepositoryRoom(fuente)
 
     // Cierra la base de datos (las pruebas lo llaman al terminar).
     fun cerrar() = bd.close()

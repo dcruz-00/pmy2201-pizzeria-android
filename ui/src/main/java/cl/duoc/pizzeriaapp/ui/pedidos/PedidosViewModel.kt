@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import cl.duoc.pizzeriaapp.modelo.Cliente
+import cl.duoc.pizzeriaapp.modelo.Evento
 import cl.duoc.pizzeriaapp.modelo.LineaPedido
 import cl.duoc.pizzeriaapp.modelo.PreferenciaEntrega
 import cl.duoc.pizzeriaapp.modelo.Tamano
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -98,7 +100,8 @@ data class EstadoPedidos(
     val carritoEsSeleccion: Boolean,      // true = el carrito está vacío y se usa la selección actual
     val totalEstimado: String?,           // con descuentos e IVA; null si no hay productos
     val operacion: EstadoOperacion,
-    val destacado: Int? = null            // pedido abierto desde un enlace de confirmación
+    val destacado: Int? = null,           // pedido abierto desde un enlace de confirmación
+    val seguimientoAbierto: Set<Int> = emptySet()
 ) {
     val muestraTamano: Boolean get() = formulario.producto?.admiteTamano() == true
 
@@ -159,6 +162,7 @@ fun erroresPedido(formulario: FormularioPedido, horaActual: LocalTime): ErroresP
 private data class EstadoLocal(
     val formulario: FormularioPedido = FormularioPedido(),
     val filtro: FiltroPedidos = FiltroPedidos(),
+    val seguimientoAbierto: Set<Int> = emptySet(), // EFT: tarjetas con el seguimiento desplegado
     val destacado: Int? = null
 )
 
@@ -171,7 +175,8 @@ class PedidosViewModel(
     private val pedidos: PedidoRepository,
     productos: ProductoRepository,   // solo para elegir el producto
     private val hoy: () -> LocalDate = { LocalDate.now() },
-    private val horaActual: () -> LocalTime = { LocalTime.now() }
+    private val horaActual: () -> LocalTime = { LocalTime.now() },
+    eventos: Flow<List<Evento>> = flowOf(emptyList()) // EFT: seguimiento de cada pedido
 ) : ViewModel() {
 
     private val operaciones = ControlOperaciones(viewModelScope)
@@ -187,14 +192,21 @@ class PedidosViewModel(
     // null mientras se cargan los datos iniciales.
     val estado: StateFlow<EstadoPedidos?> =
         combine(
-            clientes.clientes, pedidos.pedidos, productos.productos, local, operaciones.estado
-        ) { listaClientes, listaPedidos, listaProductos, pantalla, operacion ->
+            clientes.clientes,
+            // combine con tipos acepta hasta 5 flujos: pedidos y eventos se juntan antes en un par.
+            pedidos.pedidos.combine(eventos) { listaPedidos, listaEventos -> listaPedidos to listaEventos },
+            productos.productos, local, operaciones.estado
+        ) { listaClientes, (listaPedidos, listaEventos), listaProductos, pantalla, operacion ->
             val datos = pantalla.formulario
+            val eventosPorPedido = listaEventos.groupBy { it.pedidoId }
             val enviar = lineasAEnviar(datos).orEmpty()
             EstadoPedidos(
                 clientes = listaClientes.asReversed(),
                 productos = listaProductos.map { OpcionProducto(it, "${it.nombreVisible()} · ${formatearCLP(it.precio)}") },
-                pedidos = aplicarFiltro(listaPedidos, pantalla.filtro).map(::filaPedido),
+                pedidos = aplicarFiltro(listaPedidos, pantalla.filtro).map { pedido ->
+                    filaPedido(pedido, eventosPorPedido[pedido.id].orEmpty().map(::lineaSeguimiento))
+                },
+                seguimientoAbierto = pantalla.seguimientoAbierto,
                 totalPedidos = listaPedidos.size,
                 filtro = pantalla.filtro,
                 opcionesFiltro = FiltroEstado.entries.map { opcion ->
@@ -286,6 +298,10 @@ class PedidosViewModel(
     fun buscar(texto: String) = local.update { it.copy(filtro = it.filtro.copy(busqueda = texto)) }
     fun ordenar(orden: OrdenPedidos) = local.update { it.copy(filtro = it.filtro.copy(orden = orden)) }
 
+    fun alternarSeguimiento(id: Int) = local.update {
+        it.copy(seguimientoAbierto = if (id in it.seguimientoAbierto) it.seguimientoAbierto - id else it.seguimientoAbierto + id)
+    }
+
     // ===================== Acciones de la lista =====================
 
     fun avanzarEstado(id: Int) {
@@ -339,7 +355,7 @@ class PedidosViewModel(
 
     companion object {
         fun fabrica(datos: ContenedorDatos) = viewModelFactory {
-            initializer { PedidosViewModel(datos.clientes, datos.pedidos, datos.productos) }
+            initializer { PedidosViewModel(datos.clientes, datos.pedidos, datos.productos, eventos = datos.eventos.eventos) }
         }
     }
 }
