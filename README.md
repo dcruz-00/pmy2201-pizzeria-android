@@ -1,313 +1,441 @@
-# PizzeriaApp — Semana 8
+# PizzeriaApp — Evaluación Final Transversal
 
-Desarrollo App Móviles I (PMY2201) — Actividad sumativa "Aplicando Android UI" (forma B).
+Desarrollo App Móviles I (PMY2201) — Semana 9, Evaluación Final Transversal (forma B: pizzería).
 
-Aplicación Android (Kotlin + Jetpack Compose + Material 3) del sistema de pizzería trabajado desde
-la semana 1. En la semana 8 la app pasa a **una Activity por pantalla** conectadas con **intents
-explícitos**, y se agregan los componentes fundamentales de Android: un **Service** en primer plano
-que avisa al cliente cuando su pedido va en camino y cuando llega, un **Content Provider** con
-permiso propio para compartir los pedidos, un **Broadcast Receiver** que sincroniza al conectarse a
-Wi-Fi, un **intent implícito** para compartir pedidos y un **intent filter** para abrir la app desde
-un enlace de confirmación. La arquitectura MVVM de la semana 7 se mantiene.
+Aplicación Android nativa (Kotlin + Jetpack Compose + Material 3) que digitaliza la operación de
+una pizzería: el **personal** inicia sesión para gestionar pedidos, clientes y repartidores, y los
+**clientes** consultan sus pedidos, su historial y las promociones. Es la evolución del proyecto
+trabajado desde la semana 1. En la EFT se agregaron persistencia con **Room**, autenticación con
+recuperación de contraseña, CRUD completo con filtros, registro de actividad, notificaciones
+automáticas con **WorkManager** y un portal para clientes. La arquitectura sigue siendo **MVVM** en
+cuatro módulos.
 
-> **Nota sobre el contexto:** se mantuvo el caso de la pizzería de las semanas anteriores; las
-> instrucciones de la forma B hablan de pedidos, clientes y repartidores.
+## Contenido
 
-## Dónde está cada requisito
+- [Cuentas de demostración](#cuentas-de-demostración)
+- [Dónde se cumple cada criterio de la pauta](#dónde-se-cumple-cada-criterio-de-la-pauta)
+- [Requerimientos del sistema](#requerimientos-del-sistema)
+- [Arquitectura](#arquitectura)
+- [Autenticación y seguridad](#autenticación-y-seguridad)
+- [Base de datos (Room)](#base-de-datos-room)
+- [Registro de actividad](#registro-de-actividad)
+- [Notificaciones automáticas](#notificaciones-automáticas)
+- [Interfaz, animaciones, errores y optimización](#interfaz-animaciones-errores-y-optimización)
+- [Componentes de Android (semana 8)](#componentes-de-android-semana-8)
+- [Principios aplicados](#principios-aplicados)
+- [Pruebas](#pruebas)
+- [Entorno, ejecución y estructura](#entorno-ejecución-y-estructura)
+- [Supuestos](#supuestos)
+- [Cambios de la EFT](#cambios-de-la-eft)
 
-| Criterio de la pauta | Implementación | Archivo(s) |
+## Cuentas de demostración
+
+Se crean solas la primera vez que se abre la app, junto con los datos de demostración
+(2 clientes, 2 pedidos, 3 repartidores, inventario).
+
+| Rol | Correo | Contraseña | Observación |
+|---|---|---|---|
+| Personal | `admin@pizzeria.cl` | `Pizza2026` | Acceso a todas las pantallas del local |
+| Cliente | `ana@mail.cl` | `Cliente2026` | Cuenta ya activada |
+| Cliente | `luis@mail.cl` | — | Registrado por el local, **sin cuenta activada**: sirve para mostrar cómo un cliente activa su acceso con "¿Olvidaste tu contraseña o eres cliente nuevo?" |
+
+En la base de datos solo se guarda el hash de cada contraseña. Estas contraseñas aparecen en el
+código únicamente para cargar la demostración (`datos/DatosIniciales.kt`).
+
+## Dónde se cumple cada criterio de la pauta
+
+| Criterio (puntos) | Implementación | Archivos principales |
 |---|---|---|
-| **Activity** | 5 Activities: principal, pedidos, clientes, repartidores y productos | `app/.../actividades/` |
-| **Service** | Servicio en primer plano (`shortService`) que sigue los pedidos en camino y notifica "en camino" y "entregado", aunque la app esté en segundo plano | `servicios/SeguimientoPedidoService.kt`, `SeguimientoReparto.kt`, `Notificaciones.kt` |
-| **Content Provider** | Pedidos de solo lectura en `content://cl.duoc.pizzeriaapp.pedidos/pedidos[/N°]`, protegido con el permiso `LEER_PEDIDOS` (`signature`). Botón "Exportar" (CSV) | `proveedor/PedidosProvider.kt`, `ContratoPedidos.kt`, `AndroidManifest.xml` |
-| **Broadcast Receiver** | Escucha `CONNECTIVITY_ACTION` con un `IntentFilter`; al pasar a Wi-Fi sincroniza y avisa | `receptores/ConexionWifiReceiver.kt`, `DetectorWifi.kt` |
-| **UI con Compose y Material 3** | Pantalla principal con logo (`Image`), resumen (`Text`) y botones (`Button`) en `Column`/`Row`/`Box`; formulario con `OutlinedTextField` y validación en tiempo real; `LazyColumn` de pedidos con cliente, estado y botones | `ui/inicio/PantallaInicio.kt`, `ui/pedidos/PantallaPedidos.kt` |
-| **Diseño adaptable** | Contenido con ancho máximo de 720 dp centrado; en pantallas anchas los botones de la principal van de a dos | `ui/comun/Componentes.kt`, `PantallaInicio.kt` |
-| **Intents explícitos** | `Intent(this, PedidosActivity::class.java)` desde la principal; también hacia el servicio | `actividades/MainActivity.kt`, `SeguimientoPedidoService.iniciar` |
-| **Intent implícito** | `ACTION_SEND` + `createChooser` para compartir un pedido o el CSV de todos | `actividades/PedidosActivity.kt` |
-| **Intent filter** | `pizzeriaapp://pedido/1001` abre Pedidos, destaca el pedido y avisa su estado | `AndroidManifest.xml`, `PedidosActivity.atenderEnlace` |
-| **Pruebas** | 77 unitarias y de integración (JVM) + 13 instrumentadas (emulador) | ver [Pruebas](#pruebas) |
+| **Autenticación segura con recuperación** (10) | Inicio de sesión por rol; contraseñas con PBKDF2-SHA256 y sal; bloqueo de 5 min tras 5 intentos fallidos; mensaje genérico ante credenciales inválidas; recuperación con código de 6 dígitos (hash, vence en 10 min, 5 intentos, un solo uso); sesión de 12 h; cada pantalla verifica el rol | `seguridad/Contrasenas.kt`, `repositorio/room/AutenticacionRepositoryRoom.kt`, `ui/acceso/`, `actividades/AccesoActivity.kt`, `ActividadBase.kt` |
+| **CRUD con organización en listas y categorías** (15) | **Pedidos**: crear (carrito con tamaño, ingredientes extra y preferencia de entrega), avanzar estado, cancelar y eliminar; filtro por estado con conteo, búsqueda por cliente o N° y 4 órdenes. **Clientes**: crear, editar, eliminar, preferencias de compra; búsqueda y 4 órdenes. Productos con su categoría | `ui/pedidos/`, `ui/clientes/`, `repositorio/room/PedidoRepositoryRoom.kt`, `ClienteRepositoryRoom.kt` |
+| **Registro detallado, seguimiento en tiempo real y filtros avanzados** (15) | Tabla `eventos` con cada acción (qué, cuándo, sobre qué pedido o cliente, quién). Pantalla **Actividad** con filtros por categoría, período y texto. Seguimiento de cada pedido como línea de tiempo. Todas las listas se actualizan solas (`Flow` de Room) | `modelo/Evento.kt`, `repositorio/room/EventoRepositoryRoom.kt`, `ui/actividad/`, `ui/pedidos/ListaPedidos.kt` |
+| **Notificaciones automáticas con recordatorios y alertas** (10) | Seis reglas predefinidas (pedido atrasado, listo sin salir, entrega programada, stock bajo, listo para retiro, promoción) evaluadas por **WorkManager** cada 15 min, al cambiar los datos y 30 min antes de cada entrega programada; sin repetir alertas. Avisos al cliente: en camino, **por llegar** y entregado | `alertas/ReglasAlertas.kt`, `repositorio/room/AlertaRepositoryRoom.kt`, `servicios/RevisionAlertasWorker.kt`, `PlanificadorAlertas.kt`, `SeguimientoReparto.kt` |
+| **Interfaz simple, efectiva e intuitiva** (10) | Material 3 con `TopAppBar`, tarjetas, chips, formularios con validación en tiempo real, diálogos de confirmación; diseño adaptable (ancho máximo 720 dp) | `ui/comun/`, una carpeta por pantalla en `ui/` |
+| **Animaciones con transiciones suaves** (10) | Fade in/out de la carga y de los pasos del acceso; elementos de lista que entran, salen y se reordenan animados; historial y seguimiento desplegables; barra de avance animada en el portal | ver [Animaciones](#animaciones) |
+| **Manejo de errores robusto** (10) | Validación en cada capa, resultados tipados (`sealed interface`) en vez de excepciones, transacciones que se deshacen ante un error, `ControlOperaciones` que convierte cualquier excepción en un aviso | ver [Manejo de errores](#manejo-de-errores) |
+| **Optimización** (5) | Consultas indexadas, lecturas consistentes en una transacción, trabajo de CPU fuera del hilo principal, `LazyColumn` con claves estables, release con R8 | ver [Optimización](#optimización) |
+| **Video** (10) | Guion por tramos según los 7 puntos del paso 9 | Entrega aparte (Kaltura) |
+| **Organización, documentación y APK** (5) | Este README, comentarios en el código, 174 pruebas automatizadas, APK release | — |
+
+## Requerimientos del sistema
+
+| Requerimiento del enunciado | Cómo lo resuelve la app |
+|---|---|
+| El personal autorizado inicia sesión y recupera su contraseña | Pantalla de acceso con login, bloqueo por intentos y recuperación por código. Las pantallas del local exigen el rol **Personal** |
+| Registrar pedidos, actualizar su estado y eliminarlos, con tipo de pizza, ingredientes, tamaño y preferencias de entrega | Carrito con varias líneas: pizza y **tamaño** (individual, mediana, familiar), **ingredientes extra** como productos, bebidas y combos. Entrega: **despacho** (dirección del cliente u otra) o **retiro en el local**, con **hora programada** opcional. Estados: En preparación → Listo → En camino → Entregado (retiro: Listo → Entregado). Eliminar solo pedidos terminados |
+| Agregar, actualizar o eliminar clientes con nombre, teléfono, dirección y preferencias de compra | Formulario de alta y edición; eliminar solo sin pedidos en curso (el botón muestra el motivo); si el cliente tiene cuenta, su correo de acceso se actualiza con él |
+| Coordinar entregas asignando repartidores y actualizando en tiempo real | Al enviar a reparto se asigna el repartidor disponible más cercano (`Despacho`), que queda ocupado hasta la entrega. La pantalla Repartidores, la de Pedidos y el portal del cliente se actualizan solas |
+| Notificaciones automáticas al cliente sobre el estado y las promociones, incluido un aviso cuando el pedido está próximo a ser entregado | Servicio de seguimiento: "va en camino", "**está por llegar**" (a mitad del trayecto) y "llegó". WorkManager: promoción vigente una vez al día y "tu pedido está listo para retirar" |
+| Los clientes consultan el estado de sus pedidos, su historial y las promociones | **Portal del cliente**: pedidos en curso con barra de avance y seguimiento, historial con total en compras, promociones vigentes con precio con descuento y sus datos |
 
 ## Arquitectura
 
 ```
-┌─ :app ─────────────────────────────────────────────────────────────────────────────┐
-│  actividades/  MainActivity ─(intent explícito)─▶ Pedidos/Clientes/Repartidores/    │
-│                ProductosActivity (todas heredan de ActividadBase)                   │
-│  servicios/    SeguimientoPedidoService ─▶ SeguimientoReparto (lógica pura)         │
-│  proveedor/    PedidosProvider ─▶ FilasPedidos (lógica pura)                        │
-│  receptores/   ConexionWifiReceiver ─▶ DetectorWifi (lógica pura)                   │
-│  PizzeriaApplication: ContenedorDatos único, canales de notificación, receptor      │
-└───────────── todos leen y escriben en el mismo ContenedorDatos ─────────────────────┘
-┌─ :ui ── View (Compose) + ViewModel ─────────────────────────────────────────────────┐
-│  PantallasApp (AppInicio, AppPedidos...) · MarcoPantalla · una pantalla por paquete  │
-│  MainViewModel · PedidosViewModel · ClientesViewModel · RepartidoresViewModel ·      │
-│  ConsultaViewModel                                                                   │
-└───────────────────────── Flow ▲ │ suspend fun (solo interfaces) ────────────────────┘
-┌─ :datos ── Model ───────────────┴─▼─────────────────────────────────────────────────┐
-│  Cliente/Pedido/Producto/Repartidor · RegistroClientes · RegistroPedidos · Despacho  │
-│  5 interfaces de repositorio + implementación en memoria (internal)                  │
-└──────────────────────────────────────────────────────────────────────────────────────┘
-:utilidades — validaciones (erroresCliente, errorCantidad, errorNotas), formato, Resultado
+┌─ :app ── Android ──────────────────────────────────────────────────────────────────────┐
+│  actividades/  AccesoActivity (lanzador) ─▶ MainActivity (personal) ─▶ Pedidos/Clientes/ │
+│                Repartidores/Productos/Actividad · PortalClienteActivity (cliente)        │
+│                ActividadBase: tema, contenedor de datos, control de acceso por rol       │
+│  servicios/    SeguimientoPedidoService ─▶ SeguimientoReparto (lógica pura)              │
+│                RevisionAlertasWorker + PlanificadorAlertas (WorkManager) · Notificaciones │
+│  proveedor/    PedidosProvider · receptores/ ConexionWifiReceiver                        │
+│  PizzeriaApplication: ContenedorDatos único, canales, revisión de alertas al cambiar datos│
+└───────────────────────────────────── usan solo interfaces ──────────────────────────────┘
+┌─ :ui ── Vista (Compose) + ViewModel ───────────────────────────────────────────────────┐
+│  acceso · inicio · pedidos · clientes · repartidores · consulta · actividad · portal     │
+│  Cada paquete: un ViewModel (StateFlow de estado inmutable) y su pantalla               │
+│  comun/: MarcoPantalla, ControlOperaciones, componentes compartidos                     │
+└────────────────────────── Flow ▲ │ suspend fun ───────────────────────────────────────┘
+┌─ :datos ── Modelo + repositorios ─┴─▼──────────────────────────────────────────────────┐
+│  modelo/ (Pedido, Cliente, Despacho, Evento...) · alertas/ (reglas puras) · seguridad/   │
+│  repositorio/ 8 interfaces ─▶ repositorio/room/ implementaciones internal              │
+│  bd/ Room: 11 tablas, DAOs, conversores · ContenedorDatos (inyección manual)            │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
+:utilidades — validaciones (regex), formato de montos, fechas y horas, Resultado/intentar
 ```
 
-- **Un `ContenedorDatos` para todo** (en `PizzeriaApplication`): las Activities, el servicio, el
-  proveedor y el receptor ven los mismos datos. Un pedido enviado a reparto en Pedidos aparece de
-  inmediato en Repartidores, en el resumen de la principal y en el CSV del proveedor.
-- **`:ui` no conoce las Activities**: avisa a dónde ir (`Destino`) o qué compartir, y la Activity
-  arma el intent. Así las pantallas siguen siendo funciones de su estado y se prueban sin Android.
-- **Componentes de Android delgados**: el Service, el Provider y el Receiver solo hacen lo propio de
-  Android (ciclo de vida, Cursor, notificaciones); la lógica está en clases puras probadas con JUnit.
+### Recorrido de un pedido, de la pantalla a la base de datos
 
-### Activities e intents
+1. **Vista** (`PantallaPedidos`): el usuario toca "Confirmar pedido". La pantalla no valida ni
+   calcula: solo llama a `viewModel.registrar()`.
+2. **ViewModel** (`PedidosViewModel`): lee el formulario, valida con las reglas de `:utilidades`
+   (cantidad, hora, dirección) y llama a `pedidos.registrar(...)` dentro de `ControlOperaciones`,
+   que muestra el progreso y convierte el resultado en un aviso.
+3. **Repositorio** (`PedidoRepositoryRoom`): abre una **transacción** de Room y aplica las reglas
+   del modelo: cliente existente, máximo de pedidos del día, total válido y stock suficiente
+   (`Inventario`). Guarda el pedido y sus líneas, descuenta el stock, registra el movimiento de
+   inventario y el **evento** "Pedido creado". Si algo falla, Room deshace todo.
+4. **Room** avisa que cambiaron las tablas: los `Flow` vuelven a emitir y la lista de pedidos, el
+   resumen de la principal, el inventario, la actividad y el portal del cliente se actualizan
+   solos, sin recargar.
+5. **PizzeriaApplication** observa el cambio y pide a **WorkManager** una revisión de alertas
+   (por ejemplo, stock bajo) y, si el pedido tiene hora programada, el aviso 30 minutos antes.
 
-| Activity | Muestra | Se abre con |
+### Decisiones de diseño
+
+| Decisión | Por qué | Alternativa descartada |
 |---|---|---|
-| `MainActivity` | Logo, bienvenida, resumen y un botón por pantalla | Lanzador (`MAIN`/`LAUNCHER`) |
-| `PedidosActivity` | Formulario de pedido y lista con avanzar, cancelar y compartir; botón Exportar | Intent explícito, notificación o enlace `pizzeriaapp://pedido/N°` |
-| `ClientesActivity` | Formulario de cliente y lista | Intent explícito |
-| `RepartidoresActivity` | Disponibilidad y pedido en curso de cada repartidor | Intent explícito |
-| `ProductosActivity` | Catálogo e inventario | Intent explícito |
+| **Room** detrás de las mismas interfaces de repositorio | Los datos (y la sesión) sobreviven al cierre de la app; consultas validadas al compilar; `Flow` reactivo. Las interfaces no cambiaron, así que los ViewModels tampoco | Archivo JSON (sin consultas ni transacciones); Firebase (exige cuenta, internet y configuración externa) |
+| Las **reglas de negocio quedan en el modelo** (`Pedido`, `Despacho`, `Inventario`) | Cada operación arma el modelo desde la base, aplica la regla y guarda el resultado: las reglas se prueban sin Android ni base de datos | Reglas en SQL o en los DAOs |
+| **Lecturas que combinan tablas** en un solo `Flow` y una transacción de lectura | Combinar un `Flow` por tabla mostraba estados intermedios (un movimiento nuevo con el stock anterior) | `combine` de varios `Flow` de Room |
+| **Autenticación local** con PBKDF2 | Funciona sin internet ni cuentas externas y permite mostrar bloqueo, sal y recuperación | Firebase Authentication |
+| **Eventos sin claves foráneas** | Una bitácora no debe perderse al eliminar el pedido o el cliente que registra | Eventos con `CASCADE` |
+| **Reglas de alertas como funciones puras** | Se prueban con JUnit; WorkManager solo decide cuándo correrlas | Lógica dentro del `Worker` |
+| **WorkManager** | Corre con la app cerrada, sobrevive a reinicios y respeta el ahorro de batería | `AlarmManager` (más permisos y manejo manual) |
+| **Inyección manual** (`ContenedorDatos`) | Simple y suficiente para este tamaño | Hilt (plugins y anotaciones sin beneficio aquí) |
 
-- Solo `MainActivity` y `PedidosActivity` (por el enlace) son `exported="true"`. `PedidosActivity`
-  valida el esquema, el host y el número del enlace antes de usarlo.
-- `ActividadBase.volver()`: si la pantalla se abrió desde un enlace (sin la principal debajo), la
-  flecha abre la principal en vez de salir de la app. Las notificaciones usan `TaskStackBuilder`
-  con `parentActivityName` para el mismo efecto.
+## Autenticación y seguridad
 
-### Service: `SeguimientoPedidoService`
+| Medida | Detalle | Dónde |
+|---|---|---|
+| Hash de contraseñas | PBKDF2-HMAC-SHA256, 120 000 iteraciones, sal aleatoria de 16 bytes por usuario (`SecureRandom`); se guardan hash, sal e iteraciones, nunca la contraseña | `seguridad/Contrasenas.kt` |
+| Comparación en tiempo constante | `MessageDigest.isEqual`: el tiempo de respuesta no revela cuántos bytes coinciden | `Contrasenas.verificar` |
+| Bloqueo por intentos | 5 intentos fallidos bloquean la cuenta 5 minutos | `AutenticacionRepositoryRoom` |
+| Sin enumeración de cuentas | Correo inexistente y contraseña incorrecta dan el mismo mensaje, y se calcula un hash igual para que el tiempo de respuesta tampoco los distinga. Pedir un código responde lo mismo exista o no el correo | `iniciarSesion`, `solicitarCodigo` |
+| Recuperación por código | 6 dígitos con `SecureRandom`; se guarda su hash; vence en 10 min; 5 intentos; se usa una vez; cambiar la contraseña desbloquea la cuenta. Como no hay servidor de correo, llega en una notificación que simula el correo | `restablecer`, `Notificaciones.avisarCodigo` |
+| Activación de clientes | El local registra al cliente; el cliente pide un código con su correo y define su contraseña (mismo flujo que la recuperación) | `solicitarCodigo` |
+| Reglas de contraseña | 8 a 64 caracteres, con letras y números, sin espacios al inicio ni al final; ayuda visible mientras se escribe | `utilidades/Validaciones.kt` |
+| Sesión y roles | Sesión guardada en Room, vence a las 12 h. `ActividadBase` verifica en cada `onStart` que haya sesión con el rol de la pantalla; si no, vuelve al acceso (también al abrir desde una notificación o un enlace) | `ActividadBase.kt` |
+| Datos fuera del respaldo | `allowBackup="false"` y reglas que excluyen la base de datos del respaldo en la nube y de la copia a otro teléfono | `AndroidManifest.xml`, `res/xml/` |
+| Auditoría | Inicios de sesión, intentos fallidos, bloqueos y cambios de contraseña quedan en el registro de actividad | `modelo/Evento.kt` |
 
-1. Al tocar "Enviar a reparto", `PedidosViewModel` emite un evento (`Channel`) y `PedidosActivity`
-   inicia el servicio con el N° del pedido.
-2. El servicio pasa a primer plano (notificación fija "1 pedido en camino") y avisa: *"Luis Soto,
-   tu pedido va en camino con Pedro."*
-3. Espera la entrega: si se confirma en la app, la toma al instante; si no, la simula a los 20 s.
-   Avisa *"tu pedido llegó"* y, si no quedan pedidos en camino, se detiene.
+**Requisito de versión:** `PBKDF2WithHmacSHA256` existe en Android desde la API 26, por eso el
+`minSdk` es 26 (Android 8.0).
 
-**Tipo `shortService`** (Android 14+): para tareas cortas que no deben interrumpirse, sin permisos
-adicionales. Límite de unos 3 minutos: al cumplirse, `onTimeout` lo detiene y los pedidos que
-sigan en camino se confirman a mano. Se descartaron `dataSync` y `specialUse` porque piden un
-permiso más y no describen el uso. `START_NOT_STICKY`: los datos están en memoria y se pierden
-con el proceso, así que recrear el servicio no tendría pedidos que seguir.
+## Base de datos (Room)
 
-Notificaciones: tres canales (estado de los pedidos, seguimiento, sincronización) y el permiso
-`POST_NOTIFICATIONS`, que se pide al entrar a Pedidos en Android 13+. Sin permiso, el servicio
-funciona igual pero los avisos no se muestran.
+`bd/BaseDatosPizzeria.kt`, versión 5, archivo `pizzeria.db`.
 
-### Content Provider: `PedidosProvider`
+| Tabla | Contenido | Relaciones e índices |
+|---|---|---|
+| `clientes` | Nombre, teléfono, correo, dirección, preferencias | Correo único sin distinguir mayúsculas (`COLLATE NOCASE`) |
+| `pedidos` | Cliente, fecha, estado, repartidor, notas, combinación, tipo de entrega, dirección, hora programada, momentos de creación y cambio | `clienteId` → clientes (CASCADE), `repartidorId` → repartidores (SET NULL); índices en `clienteId`, `repartidorId`, `estado` |
+| `lineas_pedido` | Producto, cantidad, tamaño | `pedidoId` → pedidos (CASCADE) |
+| `repartidores` | Nombre, vehículo, distancia, disponibilidad | — |
+| `inventario`, `movimientos_inventario` | Stock por ingrediente y su historial de cambios | — |
+| `usuarios` | Correo, rol, hash, sal, iteraciones, intentos, bloqueo | `clienteId` → clientes (CASCADE); correo único |
+| `codigos_recuperacion` | Hash del código vigente, vencimiento, intentos | `usuarioId` → usuarios (CASCADE) |
+| `sesion` | Sesión iniciada en el teléfono y su vencimiento | `usuarioId` → usuarios (CASCADE) |
+| `eventos` | Registro de actividad | Sin claves foráneas (a propósito); índices en `momento`, `pedidoId`, `clienteId` |
+| `alertas_enviadas` | Claves de las alertas ya avisadas | — |
 
-| URI | Devuelve |
+- **Transacciones** (`FuenteDatosRoom.transaccion`): cada operación se confirma completa o se
+  deshace (por ejemplo, el pedido y el descuento de stock).
+- **Datos de demostración**: se cargan la primera vez reutilizando las clases del modelo de las
+  semanas anteriores, que aplican sus reglas (cliente repetido, combinación de pedidos, stock).
+- **Cambios de versión**: `fallbackToDestructiveMigration` borra y recrea la base con la
+  demostración. Es aceptable porque la app no tiene datos reales que conservar; en producción se
+  escribirían migraciones.
+
+## Registro de actividad
+
+Cada acción importante se escribe en `eventos` **en la misma transacción** que la acción: si la
+acción falla, no queda un evento falso.
+
+| Categoría | Eventos |
 |---|---|
-| `content://cl.duoc.pizzeriaapp.pedidos/pedidos` | Todos los pedidos del día |
-| `content://cl.duoc.pizzeriaapp.pedidos/pedidos/1001` | El pedido N° 1001 |
+| Pedidos | Creado (con productos y total), cambio de estado (con repartidor), cancelado, eliminado |
+| Clientes | Registrado, editado (con los campos que cambiaron), eliminado |
+| Acceso | Inicio de sesión, intento fallido, cuenta bloqueada, código enviado, contraseña cambiada o cuenta activada, cierre de sesión |
+| Alertas | Cada alerta automática enviada y a quién |
 
-Columnas: `_id`, `cliente`, `correo`, `productos`, `total`, `estado`, `repartidor`, `fecha`.
+- **Pantalla Actividad** (personal): filtros por categoría (con conteo), período (hoy, últimos
+  7 días, todo) y búsqueda sin tildes por N° de pedido, cliente o usuario. Muestra los últimos 500.
+- **Seguimiento de cada pedido**: "Ver seguimiento" en la tarjeta del pedido y en el portal del
+  cliente (al cliente no se le muestran las alertas internas ni quién hizo cada cambio).
+- **Historial de cada cliente**: desplegable en su tarjeta, con fecha, estado y total.
+- **Tiempo real**: todo sale de `Flow` de Room; una acción en una pantalla aparece al instante en
+  las demás.
 
-- **Permiso propio `cl.duoc.pizzeriaapp.permission.LEER_PEDIDOS`**, `protectionLevel="signature"`:
-  solo lo obtiene una app firmada con la misma llave (por ejemplo, una app de gestión de la misma
-  empresa). Se eligió `signature` y no `dangerous` porque los pedidos traen nombres y correos de
-  clientes: no basta con que el usuario acepte un diálogo.
-- **Solo lectura**: `insert`, `update` y `delete` lanzan `UnsupportedOperationException`, y además
-  exigen el permiso (`writePermission`).
-- **Exportar** (barra de Pedidos): la app consulta su propio proveedor y comparte un CSV (separador
-  `;`) con un intent implícito.
+## Notificaciones automáticas
 
-### Broadcast Receiver: `ConexionWifiReceiver`
+### Reglas predefinidas (`alertas/ReglasAlertas.kt`)
 
-- **Intent Filter** con `ConnectivityManager.CONNECTIVITY_ACTION`, registrado por código en
-  `PizzeriaApplication` con `RECEIVER_NOT_EXPORTED` (otras apps no pueden enviarle broadcasts
-  falsos).
-- **Por qué por código y no en el manifest:** desde Android 7 los receptores del manifest ya no
-  reciben `CONNECTIVITY_ACTION`. La alternativa moderna es `ConnectivityManager.NetworkCallback`,
-  pero la actividad pide un Broadcast Receiver. Por lo mismo, el aviso funciona mientras el proceso
-  de la app esté vivo.
-- `DetectorWifi` avisa solo al **pasar** de "sin Wi-Fi" a "con Wi-Fi": el broadcast llega varias
-  veces (al registrarse, al cambiar los datos móviles) y no se quiere un aviso por cada uno.
+| Regla | Condición | Para |
+|---|---|---|
+| Pedido atrasado | Más de 20 minutos en preparación | Personal |
+| Pedido esperando | Listo hace más de 15 minutos sin salir a reparto o sin retirarse | Personal |
+| Entrega programada | La hora programada es hoy, en 30 minutos o menos, y el pedido todavía no sale | Personal |
+| Stock bajo o agotado | Un ingrediente con 3 unidades o menos (si sigue bajando, se avisa de nuevo) | Personal |
+| Listo para retirar | Pedido de retiro en estado Listo | El cliente dueño |
+| Promoción vigente | Una vez al día durante la promoción; el texto sale de las anotaciones `@Promocionable` | Clientes |
 
-### UI con Material 3
+### Cuándo se revisan (`servicios/PlanificadorAlertas.kt`)
 
-- `MarcoPantalla` (común a todas las Activities): `TopAppBar` con título, flecha para volver y
-  acciones; barra de progreso de la operación en curso; avisos en `Snackbar`; fade de la carga.
-- **Formulario de pedido**: chips de cliente y producto (sin selección por defecto; bajo el botón
-  se indica qué falta elegir), `OutlinedTextField` de cantidad y notas.
-  Los errores se recalculan con cada letra (`errorCantidad`, `errorNotas` de `:utilidades`): el
-  campo se pone rojo con el error debajo; sin error, muestra la ayuda o el contador `12/100`. El
-  botón "Confirmar pedido" solo se habilita sin errores.
-- **Lista de pedidos** (`LazyColumn`): N° de pedido, cliente (título), estado (descripción breve,
-  por ejemplo "En camino con Pedro"), productos y total. El botón principal cambia según el estado
-  ("Marcar listo", "Enviar a reparto", "Confirmar entrega"); "Cancelar" pide confirmación con un
-  `AlertDialog`; el ícono comparte el pedido.
-- **Diseño adaptable**: el contenido tiene un ancho máximo de 720 dp y queda centrado (en una
-  tableta o en horizontal no hay líneas larguísimas); `BoxWithConstraints` pone los botones de la
-  principal de a dos cuando hay al menos 480 dp de ancho.
+1. **Periódica**, cada 15 minutos (el mínimo de Android), también con la app cerrada.
+2. **Inmediata**, cuando cambian los pedidos o la sesión (con 2 s de espera para agrupar cambios
+   seguidos).
+3. **Puntual**, 30 minutos antes de cada entrega programada.
+4. **Manual**, con la campana de la pantalla Actividad, que informa el resultado ("2 alertas
+   nuevas", "No hay alertas nuevas" o "Activa las notificaciones…").
+
+`AlertaRepository.revisar()` entrega solo las alertas **nuevas** para quien tiene la sesión: guarda
+las claves enviadas en `alertas_enviadas` y registra cada una en la actividad. Sin permiso de
+notificaciones no revisa, para no marcar alertas que nadie vería, y al conceder el permiso revisa
+de inmediato. Canales separados: "Alertas del local" y "Promociones y avisos".
+
+### Avisos del reparto al cliente (`servicios/SeguimientoReparto.kt`)
+
+Al enviar un pedido a reparto, el servicio en primer plano avisa: "va en camino con Pedro" →
+"**está por llegar**" (a mitad del trayecto) → "llegó". Si la entrega se confirma antes en la app,
+se omite el aviso intermedio.
+
+## Interfaz, animaciones, errores y optimización
+
+### Pantallas
+
+| Pantalla | Rol | Contenido |
+|---|---|---|
+| Acceso | Público | Login, recuperación y activación de cuenta (tres pasos animados) |
+| Principal | Personal | Logo, resumen y un botón por sección; cerrar sesión |
+| Pedidos | Personal | Carrito, entrega, lista con filtros y acciones por estado, seguimiento, compartir y exportar |
+| Clientes | Personal | Alta y edición, búsqueda, orden, historial y eliminar |
+| Repartidores | Personal | Disponibilidad y pedido en curso de cada uno |
+| Productos | Personal | Catálogo con la categoría de cada producto (★ en promoción) e inventario con niveles |
+| Actividad | Personal | Registro con filtros y campana de alertas |
+| Portal | Cliente | Pedidos en curso con avance, historial, promociones y datos |
+
+Componentes de Material 3: `TopAppBar`, `Card`, `FilterChip`, `OutlinedTextField` con error y
+ayuda, `Button`/`OutlinedButton`/`TextButton`, `AlertDialog`, `Snackbar`,
+`LinearProgressIndicator`, `Image` (logo vectorial). Layouts: `Column`, `Row`, `Box`,
+`LazyColumn`, `LazyRow` y `BoxWithConstraints` (botones de a dos en pantallas anchas).
+
+### Animaciones
+
+| Animación | Dónde | API de Compose |
+|---|---|---|
+| Fade in/out de la carga y de los avisos | Todas las pantallas (`MarcoPantalla`) | `AnimatedVisibility` + `fadeIn`/`fadeOut` |
+| Fade entre los pasos del acceso | Login → recuperar → nueva contraseña | `AnimatedContent` |
+| Elementos que entran, salen y se reordenan al filtrar, ordenar o eliminar | Pedidos, clientes, actividad, portal | `Modifier.animateItem()` |
+| Historial y seguimiento desplegables | Tarjetas de clientes y pedidos, portal | `AnimatedVisibility` + `expandVertically`/`shrinkVertically` + fade |
+| Barra de avance del pedido | Portal del cliente | `animateFloatAsState` |
+
+Las animaciones son de Compose (se calculan en el hilo de interfaz, sin trabajo extra en la
+lógica) y duran entre 300 y 600 ms.
+
+### Manejo de errores
+
+- **Validación en tiempo real** en los formularios: el campo se marca en rojo con el motivo debajo,
+  y el botón se habilita solo sin errores. Bajo el botón se indica qué falta ("Elige un cliente.").
+- **Resultados tipados**: los repositorios devuelven `sealed interface` (`ResultadoPedido`,
+  `ResultadoLogin`, `ResultadoEliminacion`...) en vez de lanzar excepciones; cada caso tiene su
+  mensaje.
+- **Reglas del modelo** con `require`/`check`, convertidas en mensajes por `intentar` (`Resultado`).
+- **Transacciones**: si una operación falla a mitad de camino, Room deshace todo.
+- **`ControlOperaciones`**: cualquier excepción inesperada se muestra como aviso de error, sin
+  cerrar la app ni dejar el progreso pegado; la cancelación de corrutinas se deja pasar.
+- **Botones que explican**: "Eliminar" deshabilitado con el motivo; confirmación antes de
+  cancelar o eliminar.
+- **Tareas en segundo plano**: el worker reintenta hasta 3 veces; el servicio y el receptor
+  registran el error en el log sin cerrar la app.
+- **Sesión ilegible o vencida**: se trata como cerrada (lo seguro) y se vuelve al acceso.
+
+### Optimización
+
+- **Base de datos**: índices en las columnas de filtro y unión; `COUNT` y `LIMIT` para el resumen;
+  la actividad lee solo los últimos 500 eventos; lecturas consistentes en una transacción.
+- **Hilos**: Room trabaja fuera del hilo principal; armar los pedidos (catálogo y totales por
+  reflection) corre en `Dispatchers.Default`; el hash de contraseñas se calcula fuera de la
+  transacción para no retener la base.
+- **Interfaz**: `LazyColumn` y `LazyRow` con claves estables (solo dibujan lo visible y conservan
+  el estado al reordenar); estado inmutable en `StateFlow` con `WhileSubscribed(5 s)`, que deja de
+  observar la base cuando la pantalla no está visible.
+- **Se eliminó la latencia simulada** de 800 ms de las semanas anteriores.
+- **Release** con R8 (minificación y optimización).
+
+## Componentes de Android (semana 8)
+
+Siguen vigentes y ahora conviven con el control de acceso:
+
+- **Service** `SeguimientoPedidoService` (`shortService`): sigue los pedidos en camino y avisa al
+  cliente. La lógica está en `SeguimientoReparto` (pura, probada con JUnit).
+- **Content Provider** `PedidosProvider`: pedidos de solo lectura en
+  `content://cl.duoc.pizzeriaapp.pedidos/pedidos[/N°]`, protegido con el permiso propio
+  `LEER_PEDIDOS` (`signature`). El botón "Exportar" de Pedidos lo usa para compartir un CSV.
+- **Broadcast Receiver** `ConexionWifiReceiver`: al pasar a Wi-Fi, sincroniza y avisa.
+- **Intents**: explícitos entre Activities; implícito `ACTION_SEND` para compartir; intent filter
+  `pizzeriaapp://pedido/1001` (exige sesión del personal).
+
+```bash
+adb shell am start -a android.intent.action.VIEW -d "pizzeriaapp://pedido/1003"
+adb shell svc wifi disable && adb shell svc wifi enable
+adb shell content query --uri content://cl.duoc.pizzeriaapp.pedidos/pedidos   # rechazado: falta el permiso
+```
 
 ## Principios aplicados
 
 | Principio | Dónde se ve |
 |---|---|
-| **S** — Responsabilidad única | `Pizzeria` se dividió en `RegistroClientes`, `RegistroPedidos` y `Despacho` (S7). En la S8, `RegistroViewModel` se separó en `ClientesViewModel` y `PedidosViewModel` (uno por Activity), y la lógica del servicio, del proveedor y del receptor está en clases puras (`SeguimientoReparto`, `FilasPedidos`, `DetectorWifi`) separadas de las clases de Android |
-| **O** — Abierto/cerrado | Para guardar en una base de datos basta otra implementación de las interfaces y cambiar `ContenedorDatos`; ViewModels y pantallas no cambian |
+| **MVVM** | Vista (Compose) sin lógica → ViewModel con estado inmutable en `StateFlow` → repositorios (interfaces) → Room. Los ViewModels no conocen Android ni las Activities |
+| **S** — Responsabilidad única | Un ViewModel por pantalla; reglas de alertas, seguimiento, filas del proveedor y detección de Wi-Fi en clases puras separadas de las de Android; `FuenteDatosRoom` concentra transacciones y lecturas |
+| **O** — Abierto/cerrado | La EFT pasó los datos de la memoria a Room cambiando solo las implementaciones y `ContenedorDatos`; ViewModels y pantallas no cambiaron |
 | **L** — Sustitución de Liskov | Los repositorios falsos de las pruebas reemplazan a los reales sin que los ViewModels lo noten |
-| **I** — Segregación de interfaces | Cinco interfaces pequeñas (S8: `RepartidorRepository`, solo lectura). `MainViewModel` solo depende de `ResumenRepository`, no de clientes ni pedidos completos |
-| **D** — Inversión de dependencias | Los ViewModels reciben interfaces por constructor; las implementaciones son `internal` en `:datos`, así que `:ui` no podría usarlas aunque quisiera |
-| **KISS** | Inyección manual con un contenedor (sin Hilt, que agrega plugins y anotaciones sin aportar en una app de este tamaño). Datos en memoria. Pantallas sin lógica. `ControlOperaciones` por composición, sin clases base |
-| **DRY** | `ControlOperaciones` (progreso + aviso), `nombreVisible()` (★) y los componentes de `ui/comun`, compartidos entre pantallas y ViewModels |
+| **I** — Segregación de interfaces | Ocho interfaces pequeñas: `MainViewModel` solo depende de `ResumenRepository`, `ActividadViewModel` solo de `EventoRepository` |
+| **D** — Inversión de dependencias | Los ViewModels reciben interfaces; las implementaciones Room son `internal` en `:datos` |
+| **KISS / DRY** | Inyección manual; componentes compartidos (`SelectorChips`, `CampoContrasena`, `MarcoPantalla`, `ControlOperaciones`); funciones puras para filtros y textos reutilizadas entre pantallas |
 
-## Cambios por la retroalimentación de la Semana 7
-
-| Observación | Cambio |
-|---|---|
-| `ControlOperaciones.ejecutar` tenía `try/finally` sin `catch`: una excepción no controlada cerraba la app | Ahora captura la excepción y la muestra como aviso de error ("Ocurrió un error inesperado... Intenta de nuevo."), sin dejar el progreso pegado. La cancelación de corrutinas (`CancellationException`) se deja pasar porque no es un error. El mismo criterio se aplicó a las corrutinas nuevas de la S8: el servicio de seguimiento y el receptor de Wi-Fi registran el error en el log sin cerrar la app, y Exportar avisa con un mensaje. Pruebas: `ControlOperacionesTest` |
-| En `FormularioPedido`, cliente `null` significaba "el último registrado": una regla implícita | Ya no hay selección por defecto: cliente y producto son `null` hasta que el usuario los elige, "Confirmar pedido" se habilita solo con ambos y bajo el botón se indica qué falta ("Elige un cliente."). Pruebas: `PedidosViewModelTest` y `PedidosActivityTest` |
-| Revisar si inventario, promociones y `Despacho` son necesarios (KISS) | Se mantienen porque hoy los usa la app: `Despacho` asigna y libera repartidores para el servicio de seguimiento y la pantalla Repartidores (S8); el inventario alimenta Productos y el rechazo de pedidos sin ingredientes; las promociones marcan los productos con ★. Vienen de requisitos de semanas anteriores; eliminarlos quitaría funciones visibles |
-| `AppPizzeria.kt` (328 líneas) recibía los tres ViewModels | Se eliminó al pasar a una Activity por pantalla. `PantallasApp.kt` tiene un Composable de entrada por Activity que recibe solo su ViewModel, y la estructura común (barra, progreso, avisos) está en `MarcoPantalla.kt`. `RegistroViewModel` también se dividió en `ClientesViewModel` y `PedidosViewModel` |
+Control de flujo y colecciones de Kotlin en toda la lógica: `when` exhaustivo sobre estados y
+resultados, `filter`/`map`/`groupBy`/`associate`/`sortedWith`, mapas de stock y de ingredientes,
+conjuntos (tarjetas desplegadas), destructuring y funciones de extensión.
 
 ## Pruebas
 
-### Unitarias y de integración en la JVM (77) — `./gradlew test`
+**174 pruebas automatizadas**: 155 en la JVM y 19 instrumentadas.
 
-| Módulo | Clase | Pruebas | Qué verifica |
+### JVM — `./gradlew test` (155)
+
+Las pruebas de repositorios usan **Room de verdad** sobre una base en memoria, con el SQLite
+compilado para la JVM (`sqlite-bundled-jvm`), sin emulador.
+
+| Módulo | Clases | Pruebas | Qué verifican |
 |---|---|---|---|
-| `utilidades` | `ValidacionesTest`, `ErroresClienteTest`, `ErroresTest` | 15 | Validaciones (S8: cantidad y notas del pedido), formato, `intentar` |
-| `datos` | `PedidoTest`, `ClientesTest` | 14 | Totales, promociones, combinación, clientes sin duplicados |
-| `datos` | `RepositoriosLocalesTest` | 7 | Repositorios reales: carga, stock, rechazos sin excepciones |
-| `datos` | `CicloPedidoTest` (S8) | 5 | Avanzar estado con asignación y liberación del repartidor más cercano; cancelar solo antes del reparto; notas |
-| `ui` | `PedidosViewModelTest` (S8) | 11 | Validación en tiempo real, selección explícita de cliente y producto, botones por estado, avanzar/cancelar, evento de salida a reparto, enlace de confirmación, texto para compartir |
-| `ui` | `ClientesViewModelTest` | 6 | Formulario de cliente (venía de `RegistroViewModelTest`) |
-| `ui` | `RepartidoresViewModelTest` (S8) | 2 | Filas con distancia en formato chileno; se actualiza solo |
-| `ui` | `MainViewModelTest`, `ConsultaViewModelTest`, `MensajeResumenTest` | 5 | Resumen, catálogo e inventario |
-| `ui` | `ControlOperacionesTest` (S8) | 2 | Una excepción inesperada se muestra como aviso de error y se puede volver a operar |
-| `ui` | `IntegracionViewModelsTest` | 3 | ViewModels de distintas Activities sobre el mismo contenedor: un cliente registrado aparece en el formulario de pedidos; un pedido en reparto ocupa al repartidor en Repartidores y lo libera al entregarse |
-| `app` | `SeguimientoRepartoTest` (S8) | 3 | Lógica del servicio: entrega simulada, entrega confirmada en la app, pedido que no está en camino |
-| `app` | `FilasPedidosTest` (S8) | 2 | Filas del Content Provider y formato CSV |
-| `app` | `DetectorWifiTest` (S8) | 2 | Aviso solo al pasar a Wi-Fi |
+| `utilidades` | `ValidacionesTest`, `ValidacionesAccesoTest`, `ErroresClienteTest`, `ErroresTest` | 17 | Validaciones (contraseña, código, correo, hora), formato, `intentar` |
+| `datos` | `PedidoTest`, `PedidoAmpliadoTest`, `ClientesTest` | 21 | Totales, promociones, tamaño, retiro, hora programada, combinación |
+| `datos` | `ReglasAlertasTest` | 6 | Las seis reglas de alertas, con umbrales exactos |
+| `datos` | `AutenticacionTest` | 11 | Hash y sal, login por rol, mensaje genérico, bloqueo, vencimiento, recuperación, código de un solo uso, activación de cliente |
+| `datos` | `RepositoriosRoomTest`, `CicloPedidoTest`, `PedidosAmpliadosTest`, `ClientesCrudRoomTest`, `EventosTest`, `AlertasRoomTest` | 31 | Repositorios Room: stock, estados y repartidores, carrito y entrega, eliminar, CRUD de clientes con su cuenta, eventos y auditoría, alertas por rol y sin repetir |
+| `ui` | `PedidosViewModelTest` | 18 | Validación en tiempo real, carrito, tamaño, entrega, filtros, orden, eliminar, seguimiento |
+| `ui` | `AccesoViewModelTest`, `ClientesViewModelTest`, `ClientesCrudTest`, `ActividadViewModelTest`, `PortalClienteViewModelTest` | 29 | Acceso, clientes, actividad y portal |
+| `ui` | `MainViewModelTest`, `ConsultaViewModelTest`, `MensajeResumenTest`, `RepartidoresViewModelTest`, `ControlOperacionesTest` | 9 | Resumen, catálogo, repartidores y errores inesperados |
+| `ui` | `IntegracionViewModelsTest` | 3 | ViewModels de distintas pantallas sobre el mismo contenedor Room |
+| `app` | `SeguimientoRepartoTest`, `PlanificadorAlertasTest`, `MensajeRevisionTest`, `FilasPedidosTest`, `DetectorWifiTest` | 10 | Avisos del reparto, programación de alertas, componentes de la S8 |
 
-### Instrumentadas en el emulador (13) — `./gradlew connectedDebugAndroidTest`
+### Instrumentadas — `./gradlew connectedDebugAndroidTest` (19)
 
 | Clase | Pruebas | Qué verifica |
 |---|---|---|
-| `MainActivityTest` | 2 | Logo, resumen y botones visibles; cada botón lanza un **intent explícito** a su Activity (Espresso Intents) |
-| `PedidosActivityTest` | 5 | Validación en tiempo real en la pantalla real; compartir = **intent implícito** `ACTION_SEND`; Exportar lee el **Content Provider** y comparte un CSV; el **intent filter** resuelve `pizzeriaapp://pedido/1003` a `PedidosActivity`; el enlace muestra el estado del pedido |
-| `PedidosProviderTest` | 4 | Consultas al **Content Provider** (lista, un pedido, columnas pedidas, N° inexistente), tipos MIME, solo lectura y permiso `signature` configurado |
-| `DisenoAdaptableTest` | 2 | Con 360 dp los botones de la principal van uno bajo otro; con 1000 dp van de a dos y el contenido no pasa de 720 dp |
+| `AccesoActivityTest` | 4 | Login fallido con mensaje genérico, login exitoso con intent explícito, errores de campos vacíos, paso de recuperación |
+| `PortalClienteActivityTest` | 2 | Portal del cliente; un cliente no puede abrir la pantalla del personal |
+| `MainActivityTest` | 2 | Principal e intents explícitos |
+| `PedidosActivityTest` | 5 | Validación, intent implícito, Content Provider, intent filter |
+| `PedidosProviderTest` | 4 | Consultas, tipos MIME, solo lectura y permiso |
+| `DisenoAdaptableTest` | 2 | Diseño en 360 dp y 1000 dp |
 
-El Service y el Broadcast Receiver se prueban por su lógica (clases puras, arriba) y en el
-dispositivo con los comandos de la sección siguiente: Android no deja que una app envíe
-`CONNECTIVITY_ACTION`, y el servicio depende del tiempo y de las notificaciones del sistema.
+Las pruebas instrumentadas usan la base de datos real de la app: si se cambió a mano la
+contraseña de una cuenta de demostración, desinstalar la app antes de correrlas.
 
-### Pruebas en dispositivos
+### Prueba manual en el emulador (EFT)
 
-En la semana 8 las pruebas manuales se hicieron en el AVD Pixel 4 (API 36, Android 16). Las capturas
-citadas están en `capturas/capturas_desarrollo_mobile_s8.pdf`.
+| Prueba | Resultado |
+|---|---|
+| Login del personal, intento fallido y bloqueo tras 5 intentos | Correcto; los tres quedan en Actividad |
+| Activar la cuenta de un cliente con el código de la notificación y entrar | Correcto (Luis y Ana re-registrada) |
+| Pedido con carrito (pizza familiar + bebida), retiro en el local, avanzar hasta entregado | Correcto |
+| Hora programada después del cierre | Rechazada con el mensaje de horario (regla esperada) |
+| Filtros, búsqueda sin tildes, orden; cancelar y eliminar | Correcto |
+| Editar cliente; eliminar con pedido en curso | Correcto; botón deshabilitado con el motivo |
+| Alerta de stock al registrar un pedido; campana sin alertas nuevas | Correcto ("No hay alertas nuevas") |
+| Notificación de promoción al entrar como cliente | Correcto |
+| Cerrar la app desde Recientes y volver a abrirla o abrir una notificación | Entra donde estaba, con la sesión y los datos intactos |
 
-| # | Prueba | Resultado esperado | Resultado (Pixel 4, API 36) |
-|---|---|---|---|
-| 1 | Abrir la app | Logo, bienvenida, resumen y 4 botones + "Generar resumen" | Correcto (captura 1) |
-| 2 | Tocar cada botón y volver con la flecha | Se abre la Activity correspondiente y se vuelve a la principal | Correcto. Los cuatro intents explícitos también los verifica `MainActivityTest` |
-| 3 | Pedidos: escribir `0`, `abc` y `12` en Cantidad | Error al instante, campo en rojo, "Confirmar pedido" deshabilitado | Correcto con `12` (captura 2). `abc` y `0`: `PedidosActivityTest` y `PedidosViewModelTest` |
-| 4 | Elegir cliente y producto y registrar un pedido | Sin elegir, el botón está deshabilitado y dice qué falta; el pedido aparece primero en la lista y el resumen de la principal lo cuenta | Correcto: N° 1004, 3 x Cuatro Quesos, primero en la lista (captura 3); el resumen cuenta 3 pedidos (captura 8) |
-| 5 | Enviar un pedido a reparto | Notificación fija y "en camino"; en Repartidores, el más cercano queda en reparto | Correcto con el 1004: Pedro "En reparto: pedido N° 1004" (capturas 4 y 5) |
-| 6 | No confirmar la entrega y esperar 20 s | Llega "entregado" y el servicio se detiene | Correcto: "Pedido N° 1004 entregado" y desaparece la notificación fija (captura 6) |
-| 7 | Cancelar un pedido | Diálogo de confirmación; queda "Cancelado" sin botones | Correcto: el 1001 quedó "Cancelado" sin botones (captura 3) |
-| 8 | Compartir un pedido / Exportar | Selector de apps con el texto del pedido / con el CSV | Verificado por `PedidosActivityTest` (intent `ACTION_SEND` con el texto y con el CSV del Content Provider) |
-| 9 | `adb shell svc wifi disable` y luego `enable` | "Wi-Fi conectado: pedidos sincronizados" | Correcto (captura 7) |
-| 10 | `adb shell am start -a android.intent.action.VIEW -d "pizzeriaapp://pedido/1003"` | Se abre Pedidos con el 1003 destacado y su estado en un aviso | Verificado por `PedidosActivityTest` (resolución del intent filter y aviso del enlace) |
-| 11 | `adb shell content query --uri content://cl.duoc.pizzeriaapp.pedidos/pedidos` | `SecurityException: Permission Denial` (adb no tiene el permiso `signature`) | Correcto: `SecurityException: Permission Denial ... requires cl.duoc.pizzeriaapp.permission.LEER_PEDIDOS` (captura 11). La configuración del permiso también la verifica `PedidosProviderTest` |
-| 12 | Girar a horizontal la pantalla principal | Contenido centrado con ancho máximo; botones de a dos | Correcto (captura 8) |
-
-## Comandos útiles
-
-```bash
-# Enlace de confirmación (intent filter)
-adb shell am start -a android.intent.action.VIEW -d "pizzeriaapp://pedido/1003"
-
-# Broadcast Receiver: cortar y volver a conectar el Wi-Fi del emulador
-adb shell svc wifi disable
-adb shell svc wifi enable
-
-# Content Provider desde fuera de la app: debe rechazarse por el permiso
-adb shell content query --uri content://cl.duoc.pizzeriaapp.pedidos/pedidos
-```
-
-## Entorno
+## Entorno, ejecución y estructura
 
 | Elemento | Configuración |
 |---|---|
 | Sistema operativo | CachyOS (Arch Linux) |
 | IDE | Android Studio Rabbit 2 (2026.2.2 Patch 1) |
-| Build | Gradle 9.6.0 con Kotlin DSL, catálogo de versiones (`gradle/libs.versions.toml`), AGP 9.5.1 |
-| Kotlin | 2.2.10 |
-| SDK mínimo / compilación / destino | API 24 / API 37 / API 37 |
-| AVD principal | Pixel 4, imagen x86_64 API 36 Google APIs |
-| Segundo dispositivo | Pixel 2, 5", imagen x86_64 API 30 Google APIs |
+| Build | Gradle 9.6.0, Kotlin DSL, catálogo de versiones, AGP 9.5.1, KSP 2.3.15 |
+| Kotlin / JDK | 2.2.10 / JDK 25 (toolchain de Gradle) |
+| SDK mínimo / compilación / destino | API 26 / API 37 / API 37 |
+| AVD | Pixel 4, imagen x86_64 API 36 Google APIs |
 
-## Ejecución
-
-1. Abrir la carpeta del proyecto en Android Studio y esperar el *Gradle sync*.
-2. Elegir el AVD y presionar **Run ▶** (configuración `app`).
-
-- Pruebas en la JVM de todos los módulos: `./gradlew test` (77).
-- Pruebas instrumentadas, con un emulador encendido: `./gradlew connectedDebugAndroidTest` (13).
-
-## Estructura modular
+**Ejecutar:** abrir la carpeta en Android Studio, esperar el *Gradle sync*, elegir el AVD y
+presionar **Run ▶**. APK release: `./gradlew assembleRelease`.
 
 ```
 :app ──▶ :ui ──▶ :datos ──▶ :utilidades
-              └──────────────▶ :utilidades
 ```
 
 | Módulo | Contenido |
 |---|---|
-| `app` | `PizzeriaApplication`, `AndroidManifest.xml` y los paquetes `actividades`, `servicios`, `proveedor` y `receptores` |
-| `ui` | `PantallasApp` (entrada de cada Activity), paquetes `inicio`, `pedidos`, `clientes`, `repartidores`, `consulta` (ViewModel y pantalla de cada uno), `comun` (`MarcoPantalla`, `ControlOperaciones`, componentes) y `theme`. Logo en `res/drawable/logo_pizzeria.xml` |
-| `datos` | Paquetes `modelo`, `datos`, `inventario`, `promociones`, `reflexion`, `repositorio` (interfaces) y `repositorio.local` (implementación) |
-| `utilidades` | Validaciones con regex, formato de montos y fechas, `Resultado` e `intentar` |
+| `app` | `PizzeriaApplication`, manifest, `actividades`, `servicios` (seguimiento, WorkManager, notificaciones), `proveedor`, `receptores` |
+| `ui` | `PantallasApp` (entrada de cada Activity) y un paquete por pantalla con su ViewModel; `comun`; `theme` |
+| `datos` | `modelo`, `alertas`, `seguridad`, `inventario`, `promociones`, `reflexion`, `bd` (Room), `repositorio` (interfaces) y `repositorio.room` (implementaciones), `ContenedorDatos` |
+| `utilidades` | Validaciones con regex, formato de montos, fechas y horas, `Resultado` e `intentar` |
 
-## Dependencias (catálogo `gradle/libs.versions.toml`)
-
-| Librería | Versión | Módulo | Uso |
-|---|---|---|---|
-| Jetpack Compose (BOM) | 2026.02.01 | `ui`, `app` | `ui`, `material3`, `material-icons-core`, `ui-tooling-preview`, `ui-test-junit4` |
-| Lifecycle (ViewModel, Runtime, Runtime Compose) | 2.11.0 | `ui`, `app` | `ViewModel`, `viewModelScope`, `collectAsStateWithLifecycle`, `repeatOnLifecycle` |
-| Activity KTX / Compose | 1.8.0 | `app` | `by viewModels`, `setContent`, `registerForActivityResult` |
-| AndroidX Core KTX | 1.10.1 | `app` | `NotificationCompat`, `ContextCompat.registerReceiver`, `TaskStackBuilder` |
-| Kotlin Coroutines (+ Test) | 1.11.0 | `datos`, `ui` | `Flow`, `Channel`, `runTest` |
-| Espresso Core / **Intents** (S8) | 3.5.1 | `app` (pruebas) | Verificar intents explícitos e implícitos |
-| kotlin-reflect | 2.2.10 | `datos` | Lectura de `@Promocionable` |
-| desugar_jdk_libs | 2.1.5 | todos | `java.time` desde la API 24 |
+| Librería | Versión | Uso |
+|---|---|---|
+| Jetpack Compose (BOM) + Material 3 | 2026.02.01 | Interfaz y animaciones |
+| Lifecycle (ViewModel, Runtime Compose) | 2.11.0 | `ViewModel`, `viewModelScope`, `collectAsStateWithLifecycle` |
+| **Room** (runtime, ktx, compiler con KSP) | 2.8.4 | Base de datos local, `Flow`, transacciones |
+| **WorkManager** (`work-runtime-ktx`) | 2.12.0 | Notificaciones automáticas |
+| Kotlin Coroutines (+ Test) | 1.11.0 | `Flow`, `Channel`, `runTest` |
+| `sqlite-bundled-jvm` (pruebas) | 2.6.2 | Room en las pruebas de la JVM |
+| Activity, Core KTX, Espresso (+ Intents) | 1.8.0 / 1.10.1 / 3.5.1 | Activities, notificaciones, pruebas instrumentadas |
+| kotlin-reflect | 2.2.10 | Lectura de `@Promocionable` |
+| desugar_jdk_libs | 2.1.5 | APIs de Java más nuevas que las de Android 8 |
 
 ## Supuestos
 
-- Los datos se guardan en memoria, en el `ContenedorDatos` de `PizzeriaApplication`: se conservan
-  al girar la pantalla, pero se pierden al cerrar la app.
-- Cada operación de datos tarda `LATENCIA_SIMULADA_MS` (800 ms) para representar una fuente real.
-- Al abrir la app se cargan datos de demostración: 2 clientes y 2 pedidos (uno combinado).
-- "Último cliente registrado" es el último en registrarse, no el del último pedido. Un cliente
-  repetido (mismo nombre y correo) no se duplica ni cambia el último.
-- "Pedidos realizados" cuenta los pedidos guardados; dos pedidos combinados cuentan como uno.
-- Desde el formulario, cada pedido tiene un producto (1 a 10 unidades) con la fecha de hoy.
-- Promoción vigente del 01-11-2026 al 30-11-2026. Las reglas de negocio (IVA 19 %, descuentos,
-  rangos) son las de semanas anteriores.
-- La igualdad de clientes (desde la semana 2) ignora mayúsculas y espacios, pero no tildes:
-  "Ana Perez" y "Ana Pérez" se registran como clientes distintos.
-- Cancelar un pedido solo se permite antes de que salga a reparto, y los ingredientes no vuelven
-  al inventario (se asume que ya se usaron). Los pedidos cancelados no suman a lo vendido.
-- La entrega se simula: si nadie la confirma en la app, el servicio la marca como entregada a los
-  20 s. Las notificaciones "a los clientes" se muestran en el mismo dispositivo (no hay servidor).
-- "Sincronizar pedidos" al conectarse a Wi-Fi vuelve a consultar la fuente de datos en memoria;
-  no hay un servidor real con el que sincronizar.
+- **Un mismo teléfono** sirve de terminal del local y de teléfono del cliente: no hay servidor,
+  así que las notificaciones "al cliente" y el "correo" con el código llegan al mismo dispositivo.
+  Cada alerta se muestra a quien tiene la sesión (el personal ve las del local; un cliente, las
+  suyas).
+- Los clientes **los registra el local**; cada cliente activa después su cuenta con su correo.
+- La entrega se simula: si nadie la confirma, el servicio la marca entregada a los 20 s y avisa
+  "por llegar" a los 10 s.
+- Horario para programar entregas: entre 12:00 y 23:00, con 30 minutos de anticipación y solo para
+  el día de hoy. La alerta de pedido atrasado necesita 20 minutos reales.
+- Tamaño: el precio del catálogo es el de la pizza mediana; individual ×0,75 y familiar ×1,5,
+  también en los ingredientes que se descuentan (redondeados hacia arriba).
+- Eliminar un pedido solo si está entregado o cancelado; un cliente, solo sin pedidos en curso (se
+  borran también su historial y su cuenta). Cancelar no devuelve ingredientes al inventario.
+- Promoción "Temporada de verano" del 01-12-2026 al 28-02-2027. IVA 19 % y descuentos de las
+  semanas anteriores.
+- Un cliente se identifica por su correo, sin distinguir mayúsculas.
 
+## Cambios de la EFT
 
-## Capturas
+| Commit | Contenido |
+|---|---|
+| Corrección | `PedidosViewModel.registrar()` leía un estado derivado que podía ir atrasado: el pedido no se registraba sin avisar. Ahora lee la fuente del formulario |
+| Etapa 1 | Persistencia con Room detrás de los repositorios; lecturas consistentes |
+| Etapa 2 | Inicio de sesión, recuperación de contraseña y control de acceso por rol |
+| Etapa 3 | Pedidos con tamaño, carrito y preferencia de entrega; eliminar, filtrar y ordenar |
+| Etapa 4 | CRUD de clientes con preferencias, búsqueda, orden e historial |
+| Etapa 5 | Registro de actividad y seguimiento de cada pedido |
+| Etapa 6 | Notificaciones automáticas con WorkManager y reglas predefinidas |
+| Etapa 7 | Portal del cliente |
+| Correcciones | Tras la prueba en el emulador: alertas que se perdían sin permiso, resultado de la campana, botón Eliminar con motivo, texto de activación, `minSdk` 26 |
+| Aviso "por llegar" | Aviso al cliente cuando su pedido está próximo a ser entregado |
 
-`capturas/capturas_desarrollo_mobile_s8.pdf` (AVD Pixel 4, API 36), ordenado según el paso 5 de
-las instrucciones:
-
-1. **Actividades principales** (capturas 1–4): principal con logo y botones; Pedidos con error de
-   validación en tiempo real; lista con pedidos en distintos estados; Repartidores con un pedido en reparto
-2. **Servicio en acción** (5–6): notificación fija y aviso "en camino"; aviso "entregado" y el
-   servicio detenido
-3. **Broadcast Receiver en acción** (7): aviso "Wi-Fi conectado: pedidos sincronizados"; y
-   **Content Provider protegido** (11): `adb shell content query` rechazado por falta del permiso `LEER_PEDIDOS`
-4. **UI adaptable** (8): pantalla principal en horizontal, centrada y con botones de a dos
-5. **Pruebas** (9–10): reportes de Gradle de las 13 pruebas instrumentadas y de las 29 del módulo `:ui`
+Las capturas de las semanas 7 y 8 siguen en `capturas/`. La evidencia de la EFT es el video.
