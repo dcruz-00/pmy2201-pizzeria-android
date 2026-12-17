@@ -30,13 +30,16 @@ class SeguimientoRepartoTest {
     }
 
     @Test
-    fun si_nadie_confirma_simula_la_entrega_y_avisa_salida_y_llegada() = runBlocking {
+    fun si_nadie_confirma_avisa_salida_cercania_y_llegada() = runBlocking {
         enviarAReparto(1003)
 
         seguimiento(tiempoEntregaMs = 50).seguir(1003)
 
         assertEquals(EstadoPedido.ENTREGADO, estadoDe(1003))
-        assertEquals(listOf("Pedido N° 1003 en camino", "Pedido N° 1003 entregado"), avisos.map { it.titulo })
+        assertEquals(
+            listOf("Pedido N° 1003 en camino", "Pedido N° 1003 por llegar", "Pedido N° 1003 entregado"),
+            avisos.map { it.titulo }
+        )
         assertEquals("Luis Soto, tu pedido va en camino con Pedro.", avisos.first().texto)
     }
 
@@ -52,6 +55,8 @@ class SeguimientoRepartoTest {
 
         assertTrue(System.currentTimeMillis() - inicio < 5_000)
         assertEquals("Pedido N° 1003 entregado", avisos.last().titulo)
+        // Se confirmó antes de la mitad del trayecto: no hubo aviso de "por llegar".
+        assertTrue(avisos.none { it.titulo.endsWith("por llegar") })
     }
 
     @Test
