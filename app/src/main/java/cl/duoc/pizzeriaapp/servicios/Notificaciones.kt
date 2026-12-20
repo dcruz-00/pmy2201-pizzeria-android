@@ -39,7 +39,7 @@ object Notificaciones {
     // ID de la notificación del servicio. Las de pedidos usan el N° del pedido (1001...),
     // así "en camino" y "entregado" del mismo pedido ocupan la misma notificación.
     const val ID_SERVICIO = 1
-    private const val ID_SINCRONIZACION = 2
+    const val ID_SINCRONIZACION = 2 // pública para las pruebas instrumentadas del receptor
     private const val ID_CODIGO = 3
 
     // Los canales existen desde Android 8 (API 26). Crearlos de nuevo no cambia nada, por eso

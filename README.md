@@ -55,7 +55,7 @@ código únicamente para cargar la demostración (`datos/DatosIniciales.kt`).
 | **Manejo de errores robusto** (10) | Validación en cada capa, resultados tipados (`sealed interface`) en vez de excepciones, transacciones que se deshacen ante un error, `ControlOperaciones` que convierte cualquier excepción en un aviso | ver [Manejo de errores](#manejo-de-errores) |
 | **Optimización** (5) | Consultas indexadas, lecturas consistentes en una transacción, trabajo de CPU fuera del hilo principal, `LazyColumn` con claves estables, release con R8 | ver [Optimización](#optimización) |
 | **Video** (10) | Guion por tramos según los 7 puntos del paso 9 | Entrega aparte (Kaltura) |
-| **Organización, documentación y APK** (5) | Este README, comentarios en el código, 174 pruebas automatizadas, APK release | — |
+| **Organización, documentación y APK** (5) | Este README, comentarios en el código, 176 pruebas automatizadas, APK release | — |
 
 ## Requerimientos del sistema
 
@@ -291,7 +291,11 @@ Siguen vigentes y ahora conviven con el control de acceso:
 - **Content Provider** `PedidosProvider`: pedidos de solo lectura en
   `content://cl.duoc.pizzeriaapp.pedidos/pedidos[/N°]`, protegido con el permiso propio
   `LEER_PEDIDOS` (`signature`). El botón "Exportar" de Pedidos lo usa para compartir un CSV.
-- **Broadcast Receiver** `ConexionWifiReceiver`: al pasar a Wi-Fi, sincroniza y avisa.
+- **Broadcast Receiver** `ConexionWifiReceiver`: al pasar a Wi-Fi, sincroniza y avisa. Escucha
+  `CONNECTIVITY_ACTION`, que está obsoleta desde la API 28 y desde Android 7 solo llega a
+  receptores registrados en código, por eso se registra en `PizzeriaApplication`. Se mantiene
+  porque la semana 8 pide un Broadcast Receiver; en una app de producción se usaría
+  `ConnectivityManager.NetworkCallback`, que avisa los cambios de red sin broadcasts.
 - **Intents**: explícitos entre Activities; implícito `ACTION_SEND` para compartir; intent filter
   `pizzeriaapp://pedido/1001` (exige sesión del personal).
 
@@ -319,7 +323,7 @@ conjuntos (tarjetas desplegadas), destructuring y funciones de extensión.
 
 ## Pruebas
 
-**174 pruebas automatizadas**: 155 en la JVM y 19 instrumentadas.
+**176 pruebas automatizadas**: 155 en la JVM y 21 instrumentadas.
 
 ### JVM — `./gradlew test` (155)
 
@@ -339,7 +343,7 @@ compilado para la JVM (`sqlite-bundled-jvm`), sin emulador.
 | `ui` | `IntegracionViewModelsTest` | 3 | ViewModels de distintas pantallas sobre el mismo contenedor Room |
 | `app` | `SeguimientoRepartoTest`, `PlanificadorAlertasTest`, `MensajeRevisionTest`, `FilasPedidosTest`, `DetectorWifiTest` | 10 | Avisos del reparto, programación de alertas, componentes de la S8 |
 
-### Instrumentadas — `./gradlew connectedDebugAndroidTest` (19)
+### Instrumentadas — `./gradlew connectedDebugAndroidTest` (21)
 
 | Clase | Pruebas | Qué verifica |
 |---|---|---|
@@ -349,9 +353,13 @@ compilado para la JVM (`sqlite-bundled-jvm`), sin emulador.
 | `PedidosActivityTest` | 5 | Validación, intent implícito, Content Provider, intent filter |
 | `PedidosProviderTest` | 4 | Consultas, tipos MIME, solo lectura y permiso |
 | `DisenoAdaptableTest` | 2 | Diseño en 360 dp y 1000 dp |
+| `SeguimientoPedidoServiceTest` | 1 | El Service pasa a primer plano y muestra los avisos reales "en camino", "por llegar" y "entregado"; el pedido queda entregado |
+| `ConexionWifiReceiverTest` | 1 | Apaga y enciende el Wi-Fi: el broadcast del sistema llega al receptor y aparece su notificación |
 
 Las pruebas instrumentadas usan la base de datos real de la app: si se cambió a mano la
-contraseña de una cuenta de demostración, desinstalar la app antes de correrlas.
+contraseña de una cuenta de demostración, desinstalar la app antes de correrlas. La prueba del
+servicio registra un pedido de prueba y lo elimina al terminar; la del receptor apaga el Wi-Fi
+unos segundos y lo vuelve a encender.
 
 ### Prueba manual en el emulador (EFT)
 
@@ -437,5 +445,7 @@ presionar **Run ▶**. APK release: `./gradlew assembleRelease`.
 | Etapa 7 | Portal del cliente |
 | Correcciones | Tras la prueba en el emulador: alertas que se perdían sin permiso, resultado de la campana, botón Eliminar con motivo, texto de activación, `minSdk` 26 |
 | Aviso "por llegar" | Aviso al cliente cuando su pedido está próximo a ser entregado |
+| Feedback de la S8 | Pruebas instrumentadas del Service y del Broadcast Receiver con notificaciones reales; explicación de `CONNECTIVITY_ACTION` frente a `NetworkCallback`; capturas separadas por semana |
 
-Las capturas de las semanas 7 y 8 siguen en `capturas/`. La evidencia de la EFT es el video.
+Las capturas de las semanas anteriores están en `capturas/semana7/` y `capturas/semana8/`. La
+evidencia de la EFT es el video.

@@ -66,8 +66,9 @@ class SeguimientoPedidoService : Service() {
         // startForegroundService obliga a llamar a startForeground en pocos segundos, siempre.
         pasarAPrimerPlano()
         if (enReparto.isEmpty()) detener()
-        // NOT_STICKY: si Android mata el proceso, no se recrea. Los datos están en memoria y se
-        // pierden con el proceso, así que no habría pedidos que seguir.
+        // NOT_STICKY: si Android mata el proceso, no se recrea. El intent con el N° del pedido no
+        // se vuelve a entregar, así que no habría qué seguir; el pedido queda en camino en Room
+        // y se confirma a mano en la pantalla de pedidos.
         return START_NOT_STICKY
     }
 
