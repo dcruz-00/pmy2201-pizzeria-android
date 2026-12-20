@@ -27,6 +27,8 @@ android {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
+            // Corrige un cierre al iniciar causado por R8: ver proguard-rules.pro.
+            proguardFiles("proguard-rules.pro")
         }
     }
     testOptions {

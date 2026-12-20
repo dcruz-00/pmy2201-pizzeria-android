@@ -280,7 +280,10 @@ lógica) y duran entre 300 y 600 ms.
   el estado al reordenar); estado inmutable en `StateFlow` con `WhileSubscribed(5 s)`, que deja de
   observar la base cuando la pantalla no está visible.
 - **Se eliminó la latencia simulada** de 800 ms de las semanas anteriores.
-- **Release** con R8 (minificación y optimización).
+- **Release** con R8 (minificación y optimización). R8 movía algunas clases internas de la biblioteca
+  estándar de Kotlin a otro paquete y la versión release se cerraba al iniciar
+  (`IllegalAccessError`); `app/proguard-rules.pro` lo evita. Se detectó al instalar el APK
+  firmado en el emulador.
 
 ## Componentes de Android (semana 8)
 
